@@ -28,6 +28,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             CouleurSeeder::class,
             TailleSeeder::class,
+            ParametreSeeder::class,
             BaseSeeder::class,
             EcoleSeeder::class,
         ]);
