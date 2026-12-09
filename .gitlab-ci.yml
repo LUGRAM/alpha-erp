@@ -1,0 +1,76 @@
+# Équivalent GitLab de .github/workflows/ci.yml : build des assets, puis tests sur PostgreSQL.
+# Les tests tournent uniquement sur PostgreSQL, jamais sur SQLite.
+
+stages:
+  - build
+  - test
+
+# Une seule pipeline par poussée : pipeline de merge request quand une MR est ouverte,
+# pipeline de branche sinon (équivalent de « push » et « pull_request » côté GitHub).
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+assets:
+  stage: build
+  image: node:22-alpine
+  variables:
+    npm_config_cache: "$CI_PROJECT_DIR/.npm"
+  cache:
+    key:
+      files:
+        - package-lock.json
+    paths:
+      - .npm/
+  script:
+    - npm ci --prefer-offline
+    - npm run build
+  artifacts:
+    paths:
+      - public/build/
+    expire_in: 1 day
+
+test:
+  stage: test
+  image: php:8.3-cli
+  needs:
+    - assets
+  services:
+    # L'alias « db » correspond au DB_HOST de phpunit.xml et de .env.example.
+    - name: postgres:16-alpine
+      alias: db
+  variables:
+    POSTGRES_DB: alpha_erp_test
+    POSTGRES_USER: alpha
+    POSTGRES_PASSWORD: secret
+    DB_CONNECTION: pgsql
+    DB_HOST: db
+    DB_PORT: "5432"
+    DB_DATABASE: alpha_erp_test
+    DB_USERNAME: alpha
+    DB_PASSWORD: secret
+    COMPOSER_CACHE_DIR: "$CI_PROJECT_DIR/.composer-cache"
+    COMPOSER_ALLOW_SUPERUSER: "1"
+  cache:
+    key:
+      files:
+        - composer.lock
+    paths:
+      - .composer-cache/
+  before_script:
+    # Mêmes extensions que docker/php/Dockerfile : pdo_pgsql, intl, zip, bcmath, opcache.
+    - apt-get update -qq
+    - apt-get install -y -qq --no-install-recommends git unzip libpq-dev libicu-dev libzip-dev
+    - docker-php-ext-install -j"$(nproc)" pdo_pgsql intl zip bcmath opcache
+    - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
+    - php composer-setup.php --quiet --install-dir=/usr/local/bin --filename=composer
+    - rm composer-setup.php
+  script:
+    - cp .env.example .env
+    - composer install --prefer-dist --no-interaction --no-progress
+    - php artisan key:generate
+    - php artisan migrate --force
+    - php artisan test
