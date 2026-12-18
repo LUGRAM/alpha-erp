@@ -11,6 +11,10 @@ it('prend un exemplaire de chaque pièce par élève tant que rien n\'est enregi
         ->and(Parametre::courant()->date_rentree)->toBeNull();
 });
 
+it('n\'a pas de date de démarrage tant que rien n\'est enregistré', function () {
+    expect(Parametre::courant()->date_demarrage)->toBeNull();
+});
+
 it('enregistre les paramètres dans une ligne unique', function () {
     Parametre::enregistrer(['pieces_par_eleve' => 2]);
     Parametre::enregistrer(['pieces_par_eleve' => 3, 'date_rentree' => '2027-09-01']);

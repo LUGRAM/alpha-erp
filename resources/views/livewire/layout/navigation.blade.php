@@ -33,6 +33,11 @@ new class extends Component
                     <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')" wire:navigate>
                         {{ __('Dashboard') }}
                     </x-nav-link>
+                    @can('update', App\Models\Parametre::class)
+                        <x-nav-link :href="route('parametres')" :active="request()->routeIs('parametres')" wire:navigate>
+                            Paramètres
+                        </x-nav-link>
+                    @endcan
                 </div>
             </div>
 
@@ -84,6 +89,11 @@ new class extends Component
             <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')" wire:navigate>
                 {{ __('Dashboard') }}
             </x-responsive-nav-link>
+            @can('update', App\Models\Parametre::class)
+                <x-responsive-nav-link :href="route('parametres')" :active="request()->routeIs('parametres')" wire:navigate>
+                    Paramètres
+                </x-responsive-nav-link>
+            @endcan
         </div>
 
         <!-- Responsive Settings Options -->

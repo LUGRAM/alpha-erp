@@ -65,7 +65,9 @@ return [
     |
     */
 
-    'timezone' => 'UTC',
+    // L'atelier est à Libreville (UTC+1, sans heure d'été) : le jour d'un mouvement, donc les cadences,
+    // et les heures affichées en dépendent. La base PostgreSQL suit le même fuseau (config/database.php).
+    'timezone' => env('APP_TIMEZONE', 'Africa/Libreville'),
 
     /*
     |--------------------------------------------------------------------------

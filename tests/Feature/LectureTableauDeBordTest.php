@@ -93,6 +93,70 @@ it('ne compte dans la cadence que les stockages, par date de saisie sur l\'appar
     expect($this->lecture->tableauDeBord($this->lundi)->cadences->stockage)->toBe(5.0);   // 25 ÷ 5
 });
 
+// --- Date de démarrage : l'inventaire de départ compte dans le stock, pas dans la cadence -------
+
+it('exclut de la cadence l\'inventaire saisi avant la date de démarrage, mais le garde dans le stock', function () {
+    Parametre::enregistrer(['date_demarrage' => '2026-12-24']);
+
+    // Inventaire du mercredi 23 : 500 pièces déjà stockées avant le démarrage.
+    saisir('CUL-GRI', 'N3', TypeMouvement::EntreeFinitions, 500, saisiLe: CarbonImmutable::parse('2026-12-23 09:00:00'));
+    saisir('CUL-GRI', 'N3', TypeMouvement::Stockage, 500, saisiLe: CarbonImmutable::parse('2026-12-23 11:00:00'));
+
+    // Production à partir du jeudi 24 : 10 pièces stockées le 24, le 26 et le 28.
+    saisir('CUL-GRI', 'N3', TypeMouvement::EntreeFinitions, 30, saisiLe: CarbonImmutable::parse('2026-12-24 08:00:00'));
+    foreach (['2026-12-24', '2026-12-26', '2026-12-28'] as $date) {
+        saisir('CUL-GRI', 'N3', TypeMouvement::Stockage, 10, saisiLe: CarbonImmutable::parse("{$date} 15:00:00"));
+    }
+
+    $tableau = $this->lecture->tableauDeBord($this->lundi);
+
+    // Trois jours travaillés depuis le démarrage (24, 26, 28) : 30 ÷ 3.
+    expect($tableau->cadences->stockage)->toBe(10.0)
+        ->and($tableau->cadences->joursDeCadence)->toBe(3)
+        ->and($tableau->cadences->dateDemarrage->toDateString())->toBe('2026-12-24')
+        ->and($tableau->total->stocke)->toBe(530);   // l'inventaire est bien dans le stock
+});
+
+it('ne moyenne que les jours écoulés depuis le démarrage', function () {
+    Parametre::enregistrer(['date_demarrage' => '2026-12-26']);
+    saisir('CUL-GRI', 'N3', TypeMouvement::EntreeFinitions, 230, saisiLe: CarbonImmutable::parse('2026-12-26 08:00:00'));
+    saisir('CUL-GRI', 'N3', TypeMouvement::Stockage, 100, saisiLe: CarbonImmutable::parse('2026-12-26 16:00:00'));
+    saisir('CUL-GRI', 'N3', TypeMouvement::Stockage, 130, saisiLe: CarbonImmutable::parse('2026-12-28 16:00:00'));
+
+    // Samedi 26 et lundi 28 : 230 ÷ 2 = 115, et non 230 ÷ 5 = 46.
+    $cadences = $this->lecture->tableauDeBord($this->lundi)->cadences;
+
+    expect($cadences->stockage)->toBe(115.0)
+        ->and($cadences->joursDeCadence)->toBe(2);
+});
+
+it('a une cadence de stockage nulle tant que le démarrage n\'est pas arrivé', function () {
+    Parametre::enregistrer(['date_demarrage' => '2027-01-04']);
+    preparerStockagesDeLaSemaine();
+
+    $cadences = $this->lecture->tableauDeBord($this->lundi)->cadences;
+
+    expect($cadences->stockage)->toBe(0.0)
+        ->and($cadences->joursDeCadence)->toBe(0);
+});
+
+it('moyenne toujours sur cinq jours quand aucune date de démarrage n\'est fixée', function () {
+    preparerStockagesDeLaSemaine();
+
+    $cadences = $this->lecture->tableauDeBord($this->lundi)->cadences;
+
+    expect($cadences->joursDeCadence)->toBe(5)
+        ->and($cadences->dateDemarrage)->toBeNull()
+        ->and($cadences->stockage)->toBe(10.0);
+});
+
+it('moyenne sur cinq jours quand le démarrage est plus ancien que la fenêtre', function () {
+    Parametre::enregistrer(['date_demarrage' => '2026-12-01']);
+    preparerStockagesDeLaSemaine();
+
+    expect($this->lecture->tableauDeBord($this->lundi)->cadences->stockage)->toBe(10.0);
+});
+
 it('a une cadence de stockage nulle sans stockage', function () {
     expect($this->lecture->tableauDeBord($this->lundi)->cadences->stockage)->toBe(0.0);
 });

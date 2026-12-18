@@ -97,6 +97,8 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Même fuseau que l'application, pour que now() et CURRENT_TIMESTAMP côté base disent la même heure.
+            'timezone' => env('APP_TIMEZONE', 'Africa/Libreville'),
         ],
 
         'sqlsrv' => [

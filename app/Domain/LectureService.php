@@ -282,31 +282,44 @@ class LectureService
      * Le jour d'un stockage est celui de la saisie sur l'appareil (`saisi_le`), pas celui de l'enregistrement :
      * une saisie faite hors ligne compte le jour où elle a eu lieu. Un stockage fait un vendredi ou un dimanche
      * ne tombe dans aucun jour travaillé : il compte dans le stock mais pas dans la cadence.
+     *
+     * Date de démarrage (décision du propriétaire, 18 décembre 2026) : les jours qui la précèdent sortent de
+     * la fenêtre, pour que l'inventaire de départ ne gonfle pas la cadence. La moyenne porte alors sur les
+     * jours restants de la fenêtre (moins de cinq les premiers jours), et vaut 0 avant le démarrage.
      */
     private function cadences(CarbonImmutable $jour, BilanDeCase $total, Parametre $parametre): Cadences
     {
-        $fenetre = JoursTravailles::derniers(self::JOURS_DE_CADENCE, $jour);
+        $demarrage = $parametre->date_demarrage ? CarbonImmutable::instance($parametre->date_demarrage)->startOfDay() : null;
 
-        $parJour = DB::table('mouvements')
-            ->where('type', TypeMouvement::Stockage->value)
-            ->whereBetween('saisi_le', [$fenetre[0]->startOfDay(), $fenetre[array_key_last($fenetre)]->endOfDay()])
-            ->selectRaw('saisi_le::date AS jour, SUM(quantite) AS quantite')
-            ->groupByRaw('saisi_le::date')
-            ->pluck('quantite', 'jour');
+        $fenetre = array_values(array_filter(
+            JoursTravailles::derniers(self::JOURS_DE_CADENCE, $jour),
+            fn (CarbonImmutable $jourTravaille) => $demarrage === null || $jourTravaille >= $demarrage,
+        ));
 
         $stockes = 0;
-        foreach ($fenetre as $jourTravaille) {
-            $stockes += (int) ($parJour[$jourTravaille->toDateString()] ?? 0);
+        if ($fenetre !== []) {
+            $parJour = DB::table('mouvements')
+                ->where('type', TypeMouvement::Stockage->value)
+                ->whereBetween('saisi_le', [$fenetre[0]->startOfDay(), $fenetre[array_key_last($fenetre)]->endOfDay()])
+                ->selectRaw('saisi_le::date AS jour, SUM(quantite) AS quantite')
+                ->groupByRaw('saisi_le::date')
+                ->pluck('quantite', 'jour');
+
+            foreach ($fenetre as $jourTravaille) {
+                $stockes += (int) ($parJour[$jourTravaille->toDateString()] ?? 0);
+            }
         }
 
         $rentree = $parametre->date_rentree ? CarbonImmutable::instance($parametre->date_rentree)->startOfDay() : null;
         $joursRestants = $rentree ? JoursTravailles::restants($jour, $rentree) : null;
 
         return new Cadences(
-            stockage: (float) ($stockes / self::JOURS_DE_CADENCE),
+            stockage: $fenetre === [] ? 0.0 : (float) ($stockes / count($fenetre)),
+            joursDeCadence: count($fenetre),
             requise: $joursRestants > 0 ? (float) (max(0, $total->chargeRestante()) / $joursRestants) : null,
             joursTravaillesRestants: $joursRestants,
             dateRentree: $rentree,
+            dateDemarrage: $demarrage,
         );
     }
 
