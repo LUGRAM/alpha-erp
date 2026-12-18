@@ -1,0 +1,22 @@
+<?php
+
+namespace App\Domain\Lectures;
+
+/** Ce que montre le tableau de bord : les cartes, l'avancement par type de pièce et les alertes. */
+final readonly class TableauDeBord
+{
+    /**
+     * @param  array<string, BilanDeCase>  $parType  le bilan de chaque type de pièce (CHE, CUL, JUP, ROB)
+     * @param  list<AlerteCouverture>  $alertesCouverture  de la couverture la plus faible à la moins faible
+     * @param  list<DepassementDePlanifie>  $depassements  du plus gros excédent au plus petit
+     */
+    public function __construct(
+        public BilanDeCase $total,
+        public array $parType,
+        public Cadences $cadences,
+        public int $effectifTotal,
+        public int $nombreEcoles,
+        public array $alertesCouverture,
+        public array $depassements,
+    ) {}
+}

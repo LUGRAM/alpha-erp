@@ -291,6 +291,29 @@ it('donne pour chaque case le même planifié que la grille', function () {
     expect($ecarts)->toBe([]);
 });
 
+it('répartit une quantité par taille avec les pourcentages de répartition, au plus fort reste', function () {
+    expect($this->service->repartir(580))->toBe(['N0' => 58, 'N1' => 87, 'N2' => 116, 'N3' => 145, 'N4' => 104, 'N5' => 70])
+        ->and($this->service->repartir(0))->toBe(['N0' => 0, 'N1' => 0, 'N2' => 0, 'N3' => 0, 'N4' => 0, 'N5' => 0])
+        ->and(array_sum($this->service->repartir(123)))->toBe(123);
+});
+
+it('dit qui porte chaque pièce d\'une tenue (domain.md section 4)', function () {
+    $base = fn (string $ecole) => Ecole::where('nom', $ecole)->firstOrFail()->base->load(['couleurChemise', 'couleurSecondaire']);
+
+    expect($this->service->piecesDeLaTenue($base('École D'), TenueFilles::Jupe))->toBe([
+        'CHE-AZU-COL-MAR' => ['garcons' => true, 'filles' => true],     // la même chemise pour tous
+        'CUL-MAR-BAN-AZU' => ['garcons' => true, 'filles' => false],
+        'JUP-MAR' => ['garcons' => false, 'filles' => true],
+    ])
+        ->and($this->service->piecesDeLaTenue($base('École A'), TenueFilles::RobeDevant))->toBe([
+            'CHE-AZU-COL-GRI' => ['garcons' => true, 'filles' => false],  // en robe, les filles n'ont pas de chemise
+            'CUL-GRI' => ['garcons' => true, 'filles' => false],
+            'ROB-GRI-DET-AZU-DEV' => ['garcons' => false, 'filles' => true],
+        ])
+        ->and(array_keys($this->service->piecesDeLaTenue($base('École C'), TenueFilles::RobeDerriere)))
+        ->toBe(['CHE-BEI-CRA-MRO', 'CUL-MRO', 'ROB-MRO-DET-BEI-DER']);
+});
+
 it('donne un planifié nul pour une case sans besoin ni ajustement, et y ajoute les ajustements', function () {
     $jupeGrise = pieceParReference('JUP-GRI');
     $n3 = tailleParCode('N3');

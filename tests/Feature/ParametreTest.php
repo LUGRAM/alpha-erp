@@ -31,6 +31,25 @@ it('refuse en base une seconde ligne de paramètres ou moins d\'une pièce par �
         ->toThrow(QueryException::class);
 });
 
+it('alerte sur une couverture sous 25 % tant qu\'aucun autre seuil n\'est enregistré', function () {
+    expect(Parametre::courant()->seuil_couverture_faible)->toBe(25);
+
+    Parametre::enregistrer(['pieces_par_eleve' => 1]);
+
+    expect(Parametre::courant()->seuil_couverture_faible)->toBe(25);
+});
+
+it('enregistre un autre seuil de couverture faible, entre 0 et 100 %', function () {
+    Parametre::enregistrer(['seuil_couverture_faible' => 40]);
+
+    expect(Parametre::courant()->seuil_couverture_faible)->toBe(40);
+
+    foreach ([-1, 101] as $seuil) {
+        expect(fn () => DB::transaction(fn () => DB::table('parametres')->update(['seuil_couverture_faible' => $seuil])))
+            ->toThrow(QueryException::class);
+    }
+});
+
 it('est initialisé par le seeder avec une pièce par élève, sans date de rentrée', function () {
     $this->seed(DatabaseSeeder::class);
 

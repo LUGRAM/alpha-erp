@@ -56,31 +56,17 @@ class PlanificationService
 
         /** @var array<string, int> $eleves référence => nombre d'élèves qui la portent */
         $eleves = [];
-        $ajouter = function (string $reference, int $nombre) use (&$eleves): void {
-            $eleves[$reference] = ($eleves[$reference] ?? 0) + $nombre;
-        };
 
         foreach ($groupes as $groupe) {
-            $references = $this->referencesDeLaBase($bases[$groupe->base_id]);
             $garcons = (int) $groupe->garcons;
             $filles = (int) $groupe->filles;
 
-            // Garçons : la chemise et la culotte de la base (section 4).
-            $ajouter($references['chemise'], $garcons);
-            $ajouter($references['culotte'], $garcons);
+            $tenue = $this->piecesDeLaTenue($bases[$groupe->base_id], TenueFilles::from($groupe->tenue_filles));
 
-            // Filles : selon leur tenue. En jupe, elles portent la chemise des garçons ; en robe, la robe seule.
-            switch (TenueFilles::from($groupe->tenue_filles)) {
-                case TenueFilles::Jupe:
-                    $ajouter($references['chemise'], $filles);
-                    $ajouter($references['jupe'], $filles);
-                    break;
-                case TenueFilles::RobeDevant:
-                    $ajouter($references['robeDevant'], $filles);
-                    break;
-                case TenueFilles::RobeDerriere:
-                    $ajouter($references['robeDerriere'], $filles);
-                    break;
+            foreach ($tenue as $reference => $porteurs) {
+                $eleves[$reference] = ($eleves[$reference] ?? 0)
+                    + ($porteurs['garcons'] ? $garcons : 0)
+                    + ($porteurs['filles'] ? $filles : 0);
             }
         }
 
@@ -100,6 +86,58 @@ class PlanificationService
         }
 
         return $quantites;
+    }
+
+    /**
+     * Les pièces d'une base pour une tenue des filles, et qui les porte (domain.md section 4) : les
+     * garçons ont la chemise et la culotte ; les filles en jupe ont la chemise des garçons et la jupe ;
+     * les filles en robe n'ont que la robe, devant ou derrière. C'est la seule place de cette règle.
+     *
+     * @return array<string, array{garcons: bool, filles: bool}> référence => qui la porte, dans l'ordre chemise, culotte, jupe ou robe
+     */
+    public function piecesDeLaTenue(Base $base, TenueFilles $tenue): array
+    {
+        $references = $this->referencesDeLaBase($base);
+
+        $garconsSeuls = ['garcons' => true, 'filles' => false];
+        $fillesSeules = ['garcons' => false, 'filles' => true];
+
+        return match ($tenue) {
+            TenueFilles::Jupe => [
+                $references['chemise'] => ['garcons' => true, 'filles' => true],
+                $references['culotte'] => $garconsSeuls,
+                $references['jupe'] => $fillesSeules,
+            ],
+            TenueFilles::RobeDevant => [
+                $references['chemise'] => $garconsSeuls,
+                $references['culotte'] => $garconsSeuls,
+                $references['robeDevant'] => $fillesSeules,
+            ],
+            TenueFilles::RobeDerriere => [
+                $references['chemise'] => $garconsSeuls,
+                $references['culotte'] => $garconsSeuls,
+                $references['robeDerriere'] => $fillesSeules,
+            ],
+        };
+    }
+
+    /**
+     * Répartit une quantité entre les tailles, avec les pourcentages de répartition et la méthode du
+     * plus fort reste : la somme des tailles égale exactement la quantité.
+     *
+     * @return array<string, int> code de taille (N0 à N5) => quantité
+     */
+    public function repartir(int $quantite): array
+    {
+        $tailles = Taille::query()->orderBy('ordre')->get();
+        $parTaille = PlusFortReste::repartir($quantite, $this->poidsParTaille($tailles));
+
+        $parCode = [];
+        foreach ($tailles as $taille) {
+            $parCode[$taille->code] = $parTaille[$taille->id];
+        }
+
+        return $parCode;
     }
 
     /**

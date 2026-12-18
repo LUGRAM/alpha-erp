@@ -2,7 +2,6 @@
 
 use App\Domain\Exceptions\JournalEnAjoutSeul;
 use App\Domain\Exceptions\StockageSuperieurEnFinitions;
-use App\Domain\Mouvements\ResultatMouvement;
 use App\Domain\MouvementService;
 use App\Domain\PlanificationService;
 use App\Enums\MotifAjustement;
@@ -15,39 +14,6 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
-
-/** Enregistre un mouvement comme le ferait l'atelier ; sans client_uuid, un nouveau est tiré. */
-function saisir(string $reference, string $taille, TypeMouvement $type, int $quantite, ?string $clientUuid = null): ResultatMouvement
-{
-    return app(MouvementService::class)->enregistrer(
-        pieceParReference($reference),
-        tailleParCode($taille),
-        $type,
-        $quantite,
-        $clientUuid ?? (string) Str::uuid(),
-        User::where('email', 'atelier@alpha-erp.test')->firstOrFail(),
-    );
-}
-
-/** @return array{recu: int, stocke: int, enFinitions: int} */
-function cumulsDeLaCase(string $reference, string $taille): array
-{
-    $cumuls = app(MouvementService::class)->cumuls(pieceParReference($reference), tailleParCode($taille));
-
-    return ['recu' => $cumuls->recu, 'stocke' => $cumuls->stocke, 'enFinitions' => $cumuls->enFinitions()];
-}
-
-/** Le refus levé par le callback ; échoue si le callback n'en lève pas. */
-function refusDeStockage(Closure $callback): StockageSuperieurEnFinitions
-{
-    try {
-        $callback();
-    } catch (StockageSuperieurEnFinitions $refus) {
-        return $refus;
-    }
-
-    throw new RuntimeException('Le stockage aurait dû être refusé.');
-}
 
 beforeEach(function () {
     $this->seed(DatabaseSeeder::class);
