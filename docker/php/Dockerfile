@@ -28,6 +28,7 @@ RUN composer install --no-dev --optimize-autoloader --no-interaction --prefer-di
  && chown -R www-data:www-data storage bootstrap/cache
 USER www-data
 
-FROM nginx:1.27-alpine AS web
+FROM nginxinc/nginx-unprivileged:1.27-alpine AS web
 COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=prod /var/www/html/public /var/www/html/public
+USER nginx
