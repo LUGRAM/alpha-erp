@@ -3,10 +3,12 @@
 use App\Domain\Planification\GrillePlanification;
 use App\Domain\Planification\LignePlanification;
 use App\Domain\PlanificationService;
+use App\Enums\MotifAjustement;
 use App\Enums\TenueFilles;
 use App\Models\Base;
 use App\Models\Ecole;
 use App\Models\Parametre;
+use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\DB;
 
@@ -269,6 +271,36 @@ it('calcule la grille avec un nombre de requêtes qui ne dépend pas du nombre d
 
     expect($compter())->toBe($avant)
         ->and($avant)->toBeLessThanOrEqual(12);
+});
+
+it('donne pour chaque case le même planifié que la grille', function () {
+    $grille = $this->service->grille();
+    $ecarts = [];
+
+    foreach ($grille->lignes as $ligne) {
+        foreach ($grille->tailles as $taille) {
+            $attendu = $ligne->cellules[$taille->code]->planifie();
+            $obtenu = $this->service->planifie($ligne->piece, $taille);
+
+            if ($obtenu !== $attendu) {
+                $ecarts[] = "{$ligne->piece->reference} {$taille->code} : {$obtenu} au lieu de {$attendu}";
+            }
+        }
+    }
+
+    expect($ecarts)->toBe([]);
+});
+
+it('donne un planifié nul pour une case sans besoin ni ajustement, et y ajoute les ajustements', function () {
+    $jupeGrise = pieceParReference('JUP-GRI');
+    $n3 = tailleParCode('N3');
+
+    expect($this->service->planifie($jupeGrise, $n3))->toBe(0);
+
+    $admin = User::where('email', 'admin@alpha-erp.test')->firstOrFail();
+    $this->service->ajuster($jupeGrise, $n3, 7, MotifAjustement::MargeSecurite, $admin);
+
+    expect($this->service->planifie($jupeGrise, $n3))->toBe(7);
 });
 
 it('refuse de planifier une pièce que la base n\'a pas générée', function () {

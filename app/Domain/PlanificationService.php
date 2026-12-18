@@ -115,10 +115,7 @@ class PlanificationService
             return new GrillePlanification([], []);
         }
 
-        // Les pourcentages sont des poids relatifs, pris en centièmes de pourcent pour calculer en entiers.
-        $poids = $tailles
-            ->mapWithKeys(fn (Taille $taille) => [$taille->id => (int) round(((float) $taille->repartition_defaut) * 100)])
-            ->all();
+        $poids = $this->poidsParTaille($tailles);
 
         $calculees = $this->quantitesCalculees();
         $ajustements = $this->ajustementsParCellule();
@@ -147,6 +144,25 @@ class PlanificationService
         }
 
         return new GrillePlanification($tailles->all(), $lignes);
+    }
+
+    /**
+     * Le planifié d'une seule case : même valeur que celle de la grille, sans construire toute la grille.
+     * Sert au contrôle de dépassement des entrées en finitions (MouvementService).
+     */
+    public function planifie(Piece $piece, Taille $taille): int
+    {
+        $poids = $this->poidsParTaille(Taille::query()->orderBy('ordre')->get());
+
+        // La répartition d'une taille dépend du total de la pièce et des restes de toutes les tailles.
+        $parTaille = PlusFortReste::repartir($this->quantitesCalculees()[$piece->id] ?? 0, $poids);
+
+        $ajustement = (int) DB::table('ajustements')
+            ->where('piece_id', $piece->id)
+            ->where('taille_id', $taille->id)
+            ->sum('delta');
+
+        return $parTaille[$taille->id] + $ajustement;
     }
 
     /**
@@ -191,6 +207,20 @@ class PlanificationService
             ->orderByDesc('id')
             ->limit($limite)
             ->get();
+    }
+
+    /**
+     * Les pourcentages de répartition sont des poids relatifs, pris en centièmes de pourcent pour
+     * calculer en entiers.
+     *
+     * @param  Collection<int, Taille>  $tailles  dans l'ordre des tailles
+     * @return array<int, int> id de taille => poids
+     */
+    private function poidsParTaille(Collection $tailles): array
+    {
+        return $tailles
+            ->mapWithKeys(fn (Taille $taille) => [$taille->id => (int) round(((float) $taille->repartition_defaut) * 100)])
+            ->all();
     }
 
     /**

@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Piece;
+use App\Models\Taille;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -44,7 +46,14 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/** La pièce de la base de test portant cette référence (CHE-AZU-COL-GRI, JUP-MAR…). */
+function pieceParReference(string $reference): Piece
 {
-    // ..
+    return Piece::where('reference', $reference)->firstOrFail();
+}
+
+/** La taille portant ce code (N0 à N5). */
+function tailleParCode(string $code): Taille
+{
+    return Taille::where('code', $code)->firstOrFail();
 }

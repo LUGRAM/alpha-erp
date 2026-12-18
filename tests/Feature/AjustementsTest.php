@@ -4,23 +4,11 @@ use App\Domain\Exceptions\JournalEnAjoutSeul;
 use App\Domain\PlanificationService;
 use App\Enums\MotifAjustement;
 use App\Models\Ajustement;
-use App\Models\Piece;
-use App\Models\Taille;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-
-function pieceParReference(string $reference): Piece
-{
-    return Piece::where('reference', $reference)->firstOrFail();
-}
-
-function tailleParCode(string $code): Taille
-{
-    return Taille::where('code', $code)->firstOrFail();
-}
 
 beforeEach(function () {
     $this->seed(DatabaseSeeder::class);
