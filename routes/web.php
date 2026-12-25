@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Combinaisons;
+use App\Livewire\Comptes;
 use App\Livewire\Ecoles;
 use App\Livewire\FicheEcole;
 use App\Livewire\Finitions;
@@ -33,6 +34,11 @@ Route::view('profile', 'profile')
 Route::get('parametres', Parametres::class)
     ->middleware(['auth', 'admin'])
     ->name('parametres');
+
+// Comptes : l'administrateur les crée, change leur rôle ou leur mot de passe, les désactive.
+Route::get('comptes', Comptes::class)
+    ->middleware(['auth', 'admin'])
+    ->name('comptes');
 
 // Preuve du mécanisme de rôle avant les premiers écrans admin (phase 1).
 Route::get('/admin/ping', fn () => 'pong')

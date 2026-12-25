@@ -30,7 +30,8 @@ class LoginForm extends Form
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->only(['email', 'password']), $this->remember)) {
+        // Un compte désactivé par l'administrateur ne se connecte plus : même message qu'un mauvais mot de passe.
+        if (! Auth::attempt([...$this->only(['email', 'password']), 'actif' => true], $this->remember)) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([

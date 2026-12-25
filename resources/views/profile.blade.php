@@ -15,11 +15,5 @@
                 <livewire:profile.update-password-form />
             </div>
         </x-panneau>
-
-        <x-panneau>
-            <div class="max-w-xl">
-                <livewire:profile.delete-user-form />
-            </div>
-        </x-panneau>
     </div>
 </x-app-layout>

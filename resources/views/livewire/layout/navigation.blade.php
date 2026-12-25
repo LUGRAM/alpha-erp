@@ -54,6 +54,9 @@ new class extends Component
                 <li>
                     <x-lien-menu :href="route('parametres')" :actif="request()->routeIs('parametres')">Paramètres</x-lien-menu>
                 </li>
+                <li>
+                    <x-lien-menu :href="route('comptes')" :actif="request()->routeIs('comptes')">Comptes</x-lien-menu>
+                </li>
             </ul>
         @endcan
     </nav>

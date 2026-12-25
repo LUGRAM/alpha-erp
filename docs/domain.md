@@ -89,6 +89,7 @@ Chaque élève consomme `pieces_par_eleve` exemplaire(s) de chaque pièce de sa 
 - **Administrateur** : tout, dont la création de couleurs (validé).
 - **Atelier** : saisie des mouvements, consultation.
 - Ajustements, bases et écoles : administrateur par défaut, en attendant le point ouvert 2.
+- **Comptes** : créés par l'administrateur seul (pas d'inscription libre), page Comptes. Un compte se désactive, il ne se supprime pas : les journaux gardent leur auteur. Il reste toujours au moins un administrateur actif ; un administrateur ne peut ni se désactiver ni se retirer son rôle (décision du propriétaire, 25 décembre 2026).
 
 ## 8. Écrans
 
