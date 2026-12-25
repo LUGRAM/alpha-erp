@@ -10,4 +10,12 @@ enum TypeMouvement: string
 {
     case EntreeFinitions = 'ENTREE_FINITIONS';
     case Stockage = 'STOCKAGE';
+
+    public function libelle(): string
+    {
+        return match ($this) {
+            self::EntreeFinitions => 'Entrée en finitions',
+            self::Stockage => 'Finitions → Stock',
+        };
+    }
 }

@@ -37,6 +37,9 @@
     .champ {
         @apply block h-11 w-full rounded-lg border-bordure-champ bg-white px-3 text-sm text-encre focus:border-accent focus:ring-accent;
     }
+    select.champ {
+        @apply pr-10;
+    }
     .libelle {
         @apply mb-1 block text-xs text-encre-discrete;
     }

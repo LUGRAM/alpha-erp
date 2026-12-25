@@ -15,4 +15,10 @@ class Taille extends Model
             'repartition_defaut' => 'decimal:2',
         ];
     }
+
+    /** Le code tel que l'atelier l'écrit : N2 devient « N°2 ». */
+    public function libelle(): string
+    {
+        return str_replace('N', 'N°', $this->code);
+    }
 }

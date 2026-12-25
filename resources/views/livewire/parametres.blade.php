@@ -51,7 +51,7 @@
                 @foreach ($tailles as $taille)
                     <x-champ
                         pour="repartition-{{ $taille->code }}"
-                        libelle="{{ str_replace('N', 'N°', $taille->code) }}"
+                        libelle="{{ $taille->libelle() }}"
                         erreur="repartition.{{ $taille->code }}"
                         wire:key="taille-{{ $taille->code }}"
                     >
