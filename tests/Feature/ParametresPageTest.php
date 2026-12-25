@@ -43,8 +43,8 @@ it('renvoie un visiteur vers la connexion', function () {
 });
 
 it('montre le lien Paramètres à l\'administrateur seulement', function () {
-    $this->actingAs($this->admin)->get('/dashboard')->assertSee(route('parametres'));
-    $this->actingAs($this->atelier)->get('/dashboard')->assertDontSee(route('parametres'));
+    $this->actingAs($this->admin)->get(route('dashboard'))->assertSee(route('parametres'));
+    $this->actingAs($this->atelier)->get(route('dashboard'))->assertDontSee(route('parametres'));
 });
 
 // --- Chargement ----------------------------------------------------------------------------------

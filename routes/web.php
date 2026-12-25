@@ -1,19 +1,35 @@
 <?php
 
+use App\Livewire\Combinaisons;
+use App\Livewire\Ecoles;
+use App\Livewire\FicheEcole;
+use App\Livewire\Finitions;
 use App\Livewire\Parametres;
+use App\Livewire\Planification;
+use App\Livewire\Stock;
+use App\Livewire\TableauDeBord;
 use Illuminate\Support\Facades\Route;
 
-Route::view('/', 'welcome');
+// L'accueil est le tableau de bord ; un visiteur non connecté est renvoyé vers la connexion.
+Route::redirect('/', '/tableau-de-bord');
 
-Route::view('dashboard', 'dashboard')
-    ->middleware(['auth', 'verified'])
-    ->name('dashboard');
+// Un écran par entrée du menu (domain.md, section 8), ouvert à l'administrateur et à l'atelier.
+// Le nom « dashboard » est celui qu'attendent les redirections de l'authentification (Breeze).
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('tableau-de-bord', TableauDeBord::class)->name('dashboard');
+    Route::get('combinaisons', Combinaisons::class)->name('combinaisons');
+    Route::get('planification', Planification::class)->name('planification');
+    Route::get('finitions', Finitions::class)->name('finitions');
+    Route::get('stock', Stock::class)->name('stock');
+    Route::get('ecoles', Ecoles::class)->name('ecoles');
+    Route::get('ecoles/{ecole}', FicheEcole::class)->name('ecoles.fiche');
+});
 
 Route::view('profile', 'profile')
     ->middleware(['auth'])
     ->name('profile');
 
-// Paramètres : date de rentrée, pièces par élève, seuil de couverture faible, répartition par taille.
+// Paramètres : dates de démarrage et de rentrée, pièces par élève, seuil de couverture faible, répartition par taille.
 Route::get('parametres', Parametres::class)
     ->middleware(['auth', 'admin'])
     ->name('parametres');

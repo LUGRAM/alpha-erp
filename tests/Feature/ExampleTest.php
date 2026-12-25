@@ -1,7 +1,5 @@
 <?php
 
-it('returns a successful response', function () {
-    $response = $this->get('/');
-
-    $response->assertStatus(200);
+it('fait du tableau de bord la page d\'accueil', function () {
+    $this->get('/')->assertRedirect('/tableau-de-bord');
 });

@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
  * `pieces_par_eleve` : point ouvert 5 de domain.md, 1 par défaut.
  * `date_rentree` : point ouvert 3, à fournir par le propriétaire.
  * `seuil_couverture_faible` : en pourcents, sous lequel le tableau de bord alerte (25 par défaut,
- * valeur de départ à confirmer avec le propriétaire ; 0 supprime l'alerte).
+ * validé par le propriétaire le 18 décembre 2026 ; 0 supprime l'alerte).
  * `date_demarrage` : premier jour de production ; ce qui est saisi avant (l'inventaire de départ) compte
  * dans le stock mais pas dans la cadence de stockage. Vide : tout compte.
  */
