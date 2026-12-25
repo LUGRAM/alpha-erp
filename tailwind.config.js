@@ -15,7 +15,7 @@ export default {
                 // Inter est servie par l'application (@fontsource/inter) : aucune requête externe.
                 sans: ['Inter', ...defaultTheme.fontFamily.sans],
             },
-            // Couleurs des maquettes validées (canevas « Alpha ERP — maquettes des modules »).
+            // Couleurs des maquettes validées.
             colors: {
                 fond: '#F6F6F3',
                 encre: {

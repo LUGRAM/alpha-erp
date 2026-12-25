@@ -13,7 +13,7 @@ use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Besoin calculé attendu, recopié de references/seed-data.md : référence => [total, [N0 à N5]].
+ * Besoin calculé attendu, recopié de docs/seed-data.md : référence => [total, [N0 à N5]].
  */
 function besoinCalculeAttendu(): array
 {

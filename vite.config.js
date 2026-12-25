@@ -9,7 +9,7 @@ export default defineConfig({
         }),
     ],
     // Vite tourne dans un conteneur : il écoute sur toutes les interfaces, mais le navigateur
-    // (et public/hot) doit le joindre par localhost (references/docker.md, section 4).
+    // (et public/hot) doit le joindre par localhost (docs/docker.md, section 4).
     server: {
         host: true,
         hmr: { host: 'localhost' },

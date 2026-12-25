@@ -1,0 +1,112 @@
+# Domaine Alpha ERP — source de vérité
+
+## Sommaire
+1. Contexte et périmètre
+2. Entités
+3. Génération des références
+4. Pièces consommées par une école
+5. Valeurs calculées
+6. Règles métier
+7. Rôles
+8. Écrans
+9. Points ouverts
+
+## 1. Contexte et périmètre
+
+ALPHAMAK Confection fabrique des uniformes scolaires. La production de la rentrée 2027-2028 se fait entièrement en interne, sans livraison : les pièces sont stockées après les finitions (dont le repassage) jusqu'à la rentrée.
+
+Les couturières enchaînent plusieurs lots dans la même journée. Suivre l'assemblage serait lourd et inutile : l'application commence à l'entrée en finitions.
+
+Tailles fixes et sérialisées : N°0, N°1, N°2, N°3, N°4, N°5 (codes N0 à N5).
+
+Jours travaillés : lundi, mardi, mercredi, jeudi, samedi (le vendredi le marché est fermé ; le dimanche est exceptionnel et non compté).
+
+Hors périmètre : coupe, assemblage, lots, suivi par couturière, paie, quotas individuels, caisse et encaissements, sous-traitance, livraison, financement.
+
+## 2. Entités
+
+**Couleur** : `code` (3 lettres, unique), `nom`, `hex`. Création réservée à l'administrateur.
+Initiales : AZU Bleu azur #3A9AD9, MAY Bleu maya #73C2FB, MAR Bleu marine #1F2F5C, GRI Gris #8A8D91, BEI Beige #D8C3A5, MRO Marron #6B4226.
+
+**Taille** : `code` (N0..N5), `ordre`, `repartition_defaut` (pourcentage, voir point ouvert 1).
+
+**Base de couleurs** : `code` (B1, B2…, attribué automatiquement), `couleur_chemise`, `couleur_secondaire`, `detail_col` (COL ou CRA = cravate collée), `bandes_culotte` (booléen). La couleur secondaire sert au col ou à la cravate, à la culotte, à la jupe et à la robe. Les modèles (patrons) existent déjà ; seules couleurs et détails varient.
+Initiales : B1 AZU/GRI COL sans bandes ; B2 MAY/MAR COL sans bandes ; B3 BEI/MRO CRA sans bandes ; B4 AZU/MAR COL avec bandes.
+
+**Pièce** : `reference` (unique), `type` (CHE, CUL, JUP, ROB), couleurs et détails. Créée par le service de génération, jamais à la main.
+
+**École** : `nom`, `effectif_garcons`, `effectif_filles`, `base_id`, `tenue_filles` (JUPE, ROBE_DEV, ROBE_DER).
+
+**Ajustement** (journal en ajout seul) : `piece_id`, `taille_id`, `delta` (entier signé), `motif` (MESURES_REELLES, EFFECTIF_MODIFIE, MARGE_SECURITE, AUTRE), `commentaire`, `auteur_id`, `created_at`.
+
+**Mouvement** (journal en ajout seul) : `piece_id`, `taille_id`, `type` (ENTREE_FINITIONS, STOCKAGE), `quantite` (> 0), `client_uuid` (unique, idempotence), `auteur_id`, `saisi_le` (horodatage appareil), `created_at`.
+
+**Paramètres** : `date_rentree`, `pieces_par_eleve` (1 par défaut, voir point ouvert 5), `seuil_couverture_faible` (25 %, validé par le propriétaire le 18 décembre 2026), `date_demarrage` (premier jour de production suivi dans le logiciel ; décision du propriétaire du 18 décembre 2026, voir section 5). Saisis sur la page Paramètres, réservée à l'administrateur.
+
+## 3. Génération des références
+
+Les dérivations ci-dessous sont des règles de l'atelier, appliquées sans saisie.
+
+- Chemise : `CHE-<couleur_chemise>-<COL|CRA>-<couleur_secondaire>`. Un col (ou une cravate) d'une autre couleur que la chemise implique des bandes de manches de cette couleur : c'est inclus dans la pièce, pas un champ.
+- Culotte : `CUL-<couleur_secondaire>`, ou avec bandes `CUL-<couleur_secondaire>-BAN-<couleur_chemise>`. Les bandes ont toujours la couleur de la chemise. Avec et sans bandes sont deux pièces distinctes.
+- Jupe : `JUP-<couleur_secondaire>`.
+- Robe : `ROB-<couleur_secondaire>-DET-<couleur_chemise>-<DEV|DER>`. Une robe a toujours un petit détail de la couleur de la chemise. DEV : fermeture devant, avec col. DER : fermeture derrière, sans col.
+- Avec la taille : `<reference>-N3`.
+
+Exemples : B1 → CHE-AZU-COL-GRI, CUL-GRI, JUP-GRI, ROB-GRI-DET-AZU-DEV, ROB-GRI-DET-AZU-DER. B3 → CHE-BEI-CRA-MRO. B4 → CHE-AZU-COL-MAR, CUL-MAR-BAN-AZU.
+
+Créer une base génère ses cinq pièces dérivées en réutilisant celles qui existent déjà (une base B5 MAY/GRI réutilise CUL-GRI de B1).
+
+## 4. Pièces consommées par une école
+
+- Garçons : la chemise et la culotte de la base.
+- Filles en JUPE : la chemise de la base (la même que les garçons) et la jupe.
+- Filles en ROBE_DEV ou ROBE_DER : uniquement la robe correspondante.
+
+Chaque élève consomme `pieces_par_eleve` exemplaire(s) de chaque pièce de sa tenue.
+
+## 5. Valeurs calculées (jamais stockées)
+
+- **Quantité calculée** d'une pièce = somme, sur les écoles, des élèves qui la portent × `pieces_par_eleve`. Par taille : quantité × répartition, arrondie par la méthode du plus fort reste, pour que la somme des tailles égale exactement le total.
+- **Planifié**(pièce, taille) = calculé + somme des `delta` des ajustements.
+- **Reçu en finitions** = somme des ENTREE_FINITIONS. **Stocké** = somme des STOCKAGE. **En finitions** = reçu − stocké.
+- **Totaux** : par pièce = somme des tailles ; par taille = somme des pièces ; par type (chemises, culottes, jupes, robes).
+- **Couverture** = stocké ÷ planifié. **Charge restante** = planifié − stocké. **Reste à recevoir** = planifié − reçu.
+- **Cadence de stockage** = stockages des 5 derniers jours travaillés ÷ 5. **Cadence requise** = charge restante ÷ jours travaillés restants jusqu'à `date_rentree`.
+- **Inventaire de départ** (décision du propriétaire, 18 décembre 2026) : au démarrage, ce qui existe déjà (stocké, en finitions) est saisi avec les mouvements ordinaires avant la `date_demarrage`. Ces mouvements comptent dans le reçu et le stocké, mais pas dans la cadence de stockage : les jours qui précèdent le démarrage sortent de la fenêtre des 5 jours. Choix d'implémentation à confirmer : les premiers jours, la moyenne porte sur les jours écoulés depuis le démarrage (moins de 5), et vaut 0 avant le démarrage.
+
+## 6. Règles métier
+
+1. Un STOCKAGE ne dépasse jamais l'en-finitions de sa pièce et de sa taille : refus 422, code `STOCKAGE_SUPERIEUR_EN_FINITIONS`, avec la quantité disponible dans la réponse. Contrôle dans une transaction avec verrou sur la paire (pièce, taille).
+2. Une ENTREE_FINITIONS qui fait dépasser le planifié est acceptée et renvoie `alerte: DEPASSEMENT_PLANIFIE` avec l'excédent.
+3. Un mouvement dont le `client_uuid` existe déjà renvoie le mouvement existant (200), sans rien créer.
+4. Ajustements et mouvements : ni `UPDATE` ni `DELETE`. Une correction est une écriture inverse (ajustement opposé ; pour un mouvement erroné, voir point ouvert 4).
+5. Unicité des références en base. Unicité des couples (couleur_chemise, couleur_secondaire, detail_col, bandes_culotte) pour les bases.
+6. Dans une école en jupe, filles et garçons ont la même chemise (découle de la section 4, à tester).
+
+## 7. Rôles
+
+- **Administrateur** : tout, dont la création de couleurs (validé).
+- **Atelier** : saisie des mouvements, consultation.
+- Ajustements, bases et écoles : administrateur par défaut, en attendant le point ouvert 2.
+
+## 8. Écrans
+
+Menu : Tableau de bord, Combinaisons, Planification, Finitions, Stock, Écoles et effectifs. Sous-page : Fiche école.
+
+- **Tableau de bord** : stockées / planifié, charge restante (dont en finitions), cadence de stockage contre cadence requise, effectif total, avancement par type, alertes (couverture faible, dépassements).
+- **Combinaisons** : bases existantes, création d'une base (le code est attribué), aperçu des références avec statut « nouvelle » ou « existe déjà », règles automatiques, palette.
+- **Planification** : grille pièce × taille avec totaux, cellules ajustées surlignées, répartition par taille, formulaire et historique des ajustements.
+- **Finitions** : tableau par pièce (planifié, reçu, en finitions, stocké), formulaire (mouvement, pièce, taille, quantité), derniers mouvements. Les deux mouvements seulement.
+- **Stock** : par pièce (planifié, stocké, reste, couverture), couvertures les plus faibles, dernière entrée.
+- **Écoles et effectifs** / **Fiche école** : effectifs, base, tenue des filles, pièces partagées avec d'autres écoles, consommation par taille.
+
+Les maquettes validées sont conservées par le propriétaire, qui peut en fournir des captures.
+
+## 9. Points ouverts (ne pas trancher à la place du propriétaire)
+
+1. **Répartition par taille** : pourcentages par défaut éditables, issus des ventes passées, ou saisie directe ? Implémenter des pourcentages modifiables dans les paramètres.
+2. **Droits des ajustements** : administrateur seul, ou d'autres rôles ?
+3. **Paramètres réels** : date de rentrée.
+4. **Correction d'un mouvement erroné** : mouvement inverse typé (ex. `CORRECTION`) ou annulation référencée ? Ne pas l'implémenter sans décision ; signaler.
+5. **Pièces par élève** : 1 exemplaire de chaque pièce par élève, ou plus (deux chemises) ? Paramètre à 1 par défaut.
