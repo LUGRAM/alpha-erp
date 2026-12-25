@@ -37,7 +37,7 @@ Initiales : B1 AZU/GRI COL sans bandes ; B2 MAY/MAR COL sans bandes ; B3 BEI/MRO
 
 **École** : `nom`, `effectif_garcons`, `effectif_filles`, `base_id`, `tenue_filles` (JUPE, ROBE_DEV, ROBE_DER).
 
-**Ajustement** (journal en ajout seul) : `piece_id`, `taille_id`, `delta` (entier signé), `motif` (MESURES_REELLES, EFFECTIF_MODIFIE, MARGE_SECURITE, AUTRE), `commentaire`, `auteur_id`, `created_at`.
+**Ajustement** (journal en ajout seul) : `piece_id`, `taille_id`, `delta` (entier signé), `planifie_avant` (planifié de la case au moment de l'écriture, trace historique ; décision du propriétaire du 25 décembre 2026), `motif` (MESURES_REELLES, EFFECTIF_MODIFIE, MARGE_SECURITE, AUTRE), `commentaire`, `auteur_id`, `created_at`.
 
 **Mouvement** (journal en ajout seul) : `piece_id`, `taille_id`, `type` (ENTREE_FINITIONS, STOCKAGE), `quantite` (> 0), `client_uuid` (unique, idempotence), `auteur_id`, `saisi_le` (horodatage appareil), `created_at`.
 
@@ -66,6 +66,8 @@ Créer une base génère ses cinq pièces dérivées en réutilisant celles qui 
 Chaque élève consomme `pieces_par_eleve` exemplaire(s) de chaque pièce de sa tenue.
 
 ## 5. Valeurs calculées (jamais stockées)
+
+Les valeurs stockées dans un journal au moment de l'écriture sont des traces historiques autorisées ; elles ne servent jamais aux calculs. (Décision du propriétaire, 25 décembre 2026. Exemple : `planifie_avant` d'un ajustement, qui permet d'afficher « 54 → 60 » dans l'historique ; le planifié reste calculé comme ci-dessous.)
 
 - **Quantité calculée** d'une pièce = somme, sur les écoles, des élèves qui la portent × `pieces_par_eleve`. Par taille : quantité × répartition, arrondie par la méthode du plus fort reste, pour que la somme des tailles égale exactement le total.
 - **Planifié**(pièce, taille) = calculé + somme des `delta` des ajustements.
@@ -97,7 +99,7 @@ Menu : Tableau de bord, Combinaisons, Planification, Finitions, Stock, Écoles e
 
 - **Tableau de bord** : stockées / planifié, charge restante (dont en finitions), cadence de stockage contre cadence requise, effectif total, avancement par type, alertes (couverture faible, dépassements).
 - **Combinaisons** : bases existantes, création d'une base (le code est attribué), aperçu des références avec statut « nouvelle » ou « existe déjà », règles automatiques, palette.
-- **Planification** : grille pièce × taille avec totaux, cellules ajustées surlignées, répartition par taille, formulaire et historique des ajustements.
+- **Planification** : grille pièce × taille avec totaux, cellules ajustées surlignées, répartition par taille, formulaire et historique des ajustements (« avant → après », écart, motif, date : « 54 → 60 · +6 · Mesures réelles · 28 nov. »).
 - **Finitions** : tableau par pièce (planifié, reçu, en finitions, stocké), formulaire (mouvement, pièce, taille, quantité), derniers mouvements. Les deux mouvements seulement.
 - **Stock** : par pièce (planifié, stocké, reste, couverture), couvertures les plus faibles, dernière entrée.
 - **Écoles et effectifs** / **Fiche école** : effectifs, base, tenue des filles, pièces partagées avec d'autres écoles, consommation par taille.

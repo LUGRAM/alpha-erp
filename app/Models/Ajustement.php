@@ -11,8 +11,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Écriture du journal des ajustements : une variation signée du planifié d'une pièce et d'une
  * taille. Journal en ajout seul, donc pas de date de modification.
+ *
+ * `planifie_avant` est le planifié de la case au moment de l'écriture : une trace historique pour
+ * l'affichage « avant → après », que les calculs ne relisent jamais (domain.md section 5).
  */
-#[Fillable(['piece_id', 'taille_id', 'delta', 'motif', 'commentaire', 'auteur_id'])]
+#[Fillable(['piece_id', 'taille_id', 'delta', 'planifie_avant', 'motif', 'commentaire', 'auteur_id'])]
 class Ajustement extends Model
 {
     use AjoutSeul;
@@ -23,8 +26,15 @@ class Ajustement extends Model
     {
         return [
             'delta' => 'integer',
+            'planifie_avant' => 'integer',
             'motif' => MotifAjustement::class,
         ];
+    }
+
+    /** Le planifié juste après l'ajustement, pour l'affichage « avant → après » : une trace, pas un calcul. */
+    public function planifieApres(): int
+    {
+        return $this->planifie_avant + $this->delta;
     }
 
     public function piece(): BelongsTo

@@ -221,14 +221,71 @@ class PlanificationService
             throw new InvalidArgumentException('Un ajustement nul ne change rien : indiquez une variation non nulle.');
         }
 
-        return Ajustement::create([
-            'piece_id' => $piece->id,
-            'taille_id' => $taille->id,
-            'delta' => $delta,
-            'motif' => $motif,
-            'commentaire' => $commentaire,
-            'auteur_id' => $auteur->id,
-        ]);
+        return $this->ecrireSousVerrou($piece, $taille, fn (int $actuel) => $delta, $motif, $auteur, $commentaire);
+    }
+
+    /**
+     * Porte le planifié d'une pièce et d'une taille à une nouvelle quantité, comme le formulaire « Ajuster la
+     * planification » le demande : l'écart avec le planifié actuel est écrit au journal, le calculé n'est
+     * pas touché. Un même formulaire envoyé deux fois ne change rien la seconde fois : la case est déjà à
+     * la quantité demandée, et l'envoi est refusé.
+     *
+     * @throws InvalidArgumentException quantité négative, ou case déjà à cette quantité
+     */
+    public function ajusterA(
+        Piece $piece,
+        Taille $taille,
+        int $nouvelleQuantite,
+        MotifAjustement $motif,
+        User $auteur,
+        ?string $commentaire = null,
+    ): Ajustement {
+        if ($nouvelleQuantite < 0) {
+            throw new InvalidArgumentException("La nouvelle quantité ne peut pas être négative ({$nouvelleQuantite}).");
+        }
+
+        return $this->ecrireSousVerrou($piece, $taille, function (int $actuel) use ($nouvelleQuantite) {
+            if ($nouvelleQuantite === $actuel) {
+                throw new InvalidArgumentException("Le planifié de cette case est déjà de {$actuel} : rien à ajuster.");
+            }
+
+            return $nouvelleQuantite - $actuel;
+        }, $motif, $auteur, $commentaire);
+    }
+
+    /**
+     * La seule écriture du journal des ajustements. Dans une transaction, sous verrou de la case (le même
+     * verrou consultatif que MouvementService sur la paire pièce, taille), elle relit le planifié actuel,
+     * en déduit l'écart, et écrit l'ajustement avec `planifie_avant` : deux ajustements simultanés ne
+     * partent donc pas du même planifié, et la trace est exactement le planifié sur lequel l'écart a été
+     * calculé. `planifie_avant` est une trace historique pour l'affichage « avant → après » : aucun calcul
+     * ne la relit (domain.md section 5).
+     *
+     * @param  callable(int): int  $ecartDepuis  l'écart à écrire, à partir du planifié actuel
+     */
+    private function ecrireSousVerrou(
+        Piece $piece,
+        Taille $taille,
+        callable $ecartDepuis,
+        MotifAjustement $motif,
+        User $auteur,
+        ?string $commentaire,
+    ): Ajustement {
+        return DB::transaction(function () use ($piece, $taille, $ecartDepuis, $motif, $auteur, $commentaire) {
+            DB::selectOne('SELECT pg_advisory_xact_lock(?::int, ?::int)', [$piece->id, $taille->id]);
+
+            $actuel = $this->planifie($piece, $taille);
+
+            return Ajustement::create([
+                'piece_id' => $piece->id,
+                'taille_id' => $taille->id,
+                'delta' => $ecartDepuis($actuel),
+                'planifie_avant' => $actuel,
+                'motif' => $motif,
+                'commentaire' => $commentaire,
+                'auteur_id' => $auteur->id,
+            ]);
+        });
     }
 
     /**

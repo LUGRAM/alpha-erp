@@ -182,15 +182,16 @@ it('refuse en base un ajustement nul', function () {
         'piece_id' => pieceParReference('CUL-MRO')->id,
         'taille_id' => tailleParCode('N2')->id,
         'delta' => 0,
+        'planifie_avant' => 54,
         'motif' => 'AUTRE',
         'auteur_id' => $this->admin->id,
         'created_at' => now(),
-    ])))->toThrow(QueryException::class);
+    ])))->toThrow(QueryException::class, 'ajustements_delta_non_nul');
 });
 
-it('ne garde ni date de modification ni total dans la table des ajustements', function () {
-    expect(Schema::getColumnListing('ajustements'))->toBe([
-        'id', 'piece_id', 'taille_id', 'delta', 'motif', 'commentaire', 'auteur_id', 'created_at',
+it('ne garde ni date de modification ni total dans la table des ajustements, seulement la trace planifie_avant', function () {
+    expect(Schema::getColumnListing('ajustements'))->toEqualCanonicalizing([
+        'id', 'piece_id', 'taille_id', 'delta', 'planifie_avant', 'motif', 'commentaire', 'auteur_id', 'created_at',
     ]);
 });
 
