@@ -53,6 +53,25 @@ final readonly class BilanDeCase
         return $this->planifie > 0 ? $this->stocke / $this->planifie : null;
     }
 
+    /**
+     * La couverture en pourcents entiers, arrondie vers le bas : 99,6 % s'affiche 99 %, jamais 100 % tant
+     * que tout n'est pas stocké, et une couverture affichée 24 % est bien sous un seuil de 25 %. Nulle
+     * quand rien n'est planifié.
+     */
+    public function couverturePourcent(): ?int
+    {
+        return $this->planifie > 0 ? intdiv(max(0, $this->stocke) * 100, $this->planifie) : null;
+    }
+
+    /**
+     * La couverture est sous le seuil (en pourcents) : c'est une couverture faible. Comparé en entiers,
+     * stocké × 100 < seuil × planifié, sans arrondi flottant. Faux quand rien n'est planifié.
+     */
+    public function couvertureSousLe(int $seuil): bool
+    {
+        return $this->planifie > 0 && $this->stocke * 100 < $seuil * $this->planifie;
+    }
+
     /** Tout le planifié est stocké. Faux quand rien n'est planifié. */
     public function estComplete(): bool
     {

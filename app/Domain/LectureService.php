@@ -113,7 +113,7 @@ class LectureService
             ->orderByDesc('id')
             ->first();
 
-        return new LectureStock($this->bilan(), $dernierStockage);
+        return new LectureStock($this->bilan(), $dernierStockage, Parametre::courant()->seuil_couverture_faible);
     }
 
     /**
@@ -265,8 +265,7 @@ class LectureService
         foreach ($bilan->lignes as $ligne) {
             $total = $ligne->total();
 
-            // Couverture < seuil %, comparé en entiers : stocké × 100 < seuil × planifié, sans arrondi flottant.
-            if ($total->planifie > 0 && $total->stocke * 100 < $seuil * $total->planifie) {
+            if ($total->couvertureSousLe($seuil)) {
                 $alertes[] = new AlerteCouverture($ligne->piece, $total->couverture());
             }
         }
