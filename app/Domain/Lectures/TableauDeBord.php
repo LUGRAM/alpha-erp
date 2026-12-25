@@ -9,6 +9,7 @@ final readonly class TableauDeBord
      * @param  array<string, BilanDeCase>  $parType  le bilan de chaque type de pièce (CHE, CUL, JUP, ROB)
      * @param  list<AlerteCouverture>  $alertesCouverture  de la couverture la plus faible à la moins faible
      * @param  list<DepassementDePlanifie>  $depassements  du plus gros excédent au plus petit
+     * @param  int  $seuilCouvertureFaible  en pourcents, le seuil des paramètres sous lequel une pièce est en alerte
      */
     public function __construct(
         public BilanDeCase $total,
@@ -18,5 +19,6 @@ final readonly class TableauDeBord
         public int $nombreEcoles,
         public array $alertesCouverture,
         public array $depassements,
+        public int $seuilCouvertureFaible,
     ) {}
 }

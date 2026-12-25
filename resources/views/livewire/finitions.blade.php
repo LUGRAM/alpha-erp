@@ -2,13 +2,6 @@
     use Illuminate\Support\Number;
 
     $total = $lecture->bilan->total();
-    $cadences = $lecture->cadences;
-
-    $noteCadence = match (true) {
-        $cadences->requise !== null => 'pièces par jour, cadence requise '.Number::format((int) round($cadences->requise)),
-        $cadences->dateRentree === null => 'pièces par jour ; cadence requise : date de rentrée à renseigner',
-        default => 'pièces par jour ; la rentrée est atteinte',
-    };
 @endphp
 
 <div>
@@ -21,7 +14,7 @@
         <x-indicateur libelle="En finitions" :valeur="$total->enFinitions()" note="pièces à repasser et stocker" />
         <x-indicateur libelle="Stockées" :valeur="$total->stocke" />
         <x-indicateur libelle="Reste à recevoir" :valeur="$total->resteARecevoir()" note="planifié moins reçu" />
-        <x-indicateur libelle="Stockage" :valeur="(int) round($cadences->stockage)" :note="$noteCadence" />
+        <x-indicateur-stockage :cadences="$lecture->cadences" />
     </div>
 
     <div class="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">

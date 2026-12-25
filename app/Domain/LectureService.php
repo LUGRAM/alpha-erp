@@ -156,6 +156,7 @@ class LectureService
             nombreEcoles: (int) $ecoles->ecoles,
             alertesCouverture: $this->alertesCouverture($bilan, $parametre->seuil_couverture_faible),
             depassements: $bilan->depassements(),
+            seuilCouvertureFaible: $parametre->seuil_couverture_faible,
         );
     }
 
@@ -266,7 +267,7 @@ class LectureService
             $total = $ligne->total();
 
             if ($total->couvertureSousLe($seuil)) {
-                $alertes[] = new AlerteCouverture($ligne->piece, $total->couverture());
+                $alertes[] = new AlerteCouverture($ligne->piece, $total->couverture(), $total->couverturePourcent());
             }
         }
 
