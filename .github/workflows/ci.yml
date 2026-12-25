@@ -71,3 +71,20 @@ jobs:
           DB_USERNAME: alpha
           DB_PASSWORD: secret
         run: php artisan test
+
+  # Construit les images de production et les contrôle (docker/verifier-images.sh), sans les
+  # publier. Le scan Trivy et la publication dans le registre privé arrivent en phase 8.
+  images:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build app image (prod target)
+        run: docker build -f docker/php/Dockerfile --target prod -t alpha-erp-app:ci .
+
+      - name: Build web image (web target)
+        run: docker build -f docker/php/Dockerfile --target web -t alpha-erp-web:ci .
+
+      - name: Check images
+        run: sh docker/verifier-images.sh alpha-erp-app:ci alpha-erp-web:ci

@@ -1,5 +1,5 @@
 FROM php:8.3-fpm-alpine AS base
-RUN apk add --no-cache libpq icu-libs libzip \
+RUN apk add --no-cache libpq icu-libs icu-data-full libzip \
  && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS postgresql-dev icu-dev libzip-dev \
  && docker-php-ext-install pdo_pgsql intl zip bcmath opcache \
  && apk del .build-deps
