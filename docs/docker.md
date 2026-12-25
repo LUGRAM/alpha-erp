@@ -165,7 +165,7 @@ volumes:
 
 **docker/postgres/init.sql** : `CREATE DATABASE alpha_erp_test OWNER alpha;`
 
-`.env` : `DB_CONNECTION=pgsql`, `DB_HOST=db`, `DB_PORT=5432`, `DB_DATABASE=alpha_erp`, `DB_USERNAME=alpha`, `DB_PASSWORD=secret`. `phpunit.xml` : `DB_DATABASE=alpha_erp_test`. `vite.config.js` : `server: { host: true, hmr: { host: 'localhost' } }`.
+`.env` : `DB_CONNECTION=pgsql`, `DB_HOST=db`, `DB_PORT=5432`, `DB_DATABASE=alpha_erp`, `DB_USERNAME=alpha`, `DB_PASSWORD=secret`. `phpunit.xml` : `DB_DATABASE=alpha_erp_test`. `vite.config.js` : `server: { host: true, hmr: { host: 'localhost' }, watch: { usePolling: true, interval: 1000, ignored: [vendor, storage, public, bootstrap, database, tests, docs, docker, .github] } }`. Le sondage (`usePolling`) est nécessaire sous Docker Desktop (Windows, macOS) : une modification faite sur l'hôte n'émet aucun événement de fichier dans le conteneur, et sans lui Vite ne régénère pas le CSS de Tailwind quand une vue Blade change. Il se limite aux dossiers utiles au CSS et au rechargement (resources, app, routes, lang, config) : sonder vendor/ coûterait cher en processeur. Une vue Blade **nouvelle** n'est prise en compte qu'à la modification suivante d'une vue existante (ou au redémarrage de `vite`).
 
 Les tests tournent sur PostgreSQL, jamais sur SQLite : le contrôle concurrent du stockage repose sur `pg_advisory_xact_lock`, que SQLite ignore. Un test de concurrence qui passe sur SQLite ne prouve rien.
 
