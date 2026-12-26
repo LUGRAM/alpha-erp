@@ -25,7 +25,7 @@ Hors périmètre : coupe, assemblage, lots, suivi par couturière, paie, quotas 
 
 ## 2. Entités
 
-**Couleur** : `code` (3 lettres, unique), `nom`, `hex`. Création réservée à l'administrateur.
+**Couleur** : `code` (3 lettres de A à Z, unique), `nom` (unique, à la casse près), `hex` (#RRGGBB). Une saisie en minuscules est mise en majuscules ; après cela, accents, chiffres et espaces sont refusés. Le code ne reprend aucun mot fixe des références (types CHE, CUL, JUP, ROB ; détails COL, CRA ; BAN, DET ; DEV, DER), listés à un seul endroit pour le générateur de références et pour la palette. Ajout, modification et suppression réservés à l'administrateur, dans la palette de l'écran Combinaisons. Une couleur utilisée par une base ne se supprime plus et ne change plus de code (il est dans les références de ses pièces) ; son nom reste modifiable, et sa teinte aussi, après une confirmation qui dit combien de pièces et d'écoles la portent (décisions du propriétaire, 25 et 26 décembre 2026).
 Initiales : AZU Bleu azur #3A9AD9, MAY Bleu maya #73C2FB, MAR Bleu marine #1F2F5C, GRI Gris #8A8D91, BEI Beige #D8C3A5, MRO Marron #6B4226.
 
 **Taille** : `code` (N0..N5), `ordre`, `repartition_defaut` (pourcentage, voir point ouvert 1).
@@ -88,7 +88,7 @@ Les valeurs stockées dans un journal au moment de l'écriture sont des traces h
 
 ## 7. Rôles
 
-- **Administrateur** : tout, dont la création de couleurs (validé).
+- **Administrateur** : tout, dont la création de couleurs (validé) et leur modification (25 décembre 2026).
 - **Atelier** : saisie des mouvements, consultation.
 - Ajustements, bases et écoles : administrateur par défaut, en attendant le point ouvert 2.
 - **Comptes** : créés par l'administrateur seul (pas d'inscription libre), page Comptes. Un compte se désactive, il ne se supprime pas : les journaux gardent leur auteur. Il reste toujours au moins un administrateur actif ; un administrateur ne peut ni se désactiver ni se retirer son rôle (décision du propriétaire, 25 décembre 2026).
@@ -98,7 +98,7 @@ Les valeurs stockées dans un journal au moment de l'écriture sont des traces h
 Menu : Tableau de bord, Combinaisons, Planification, Finitions, Stock, Écoles et effectifs. Sous-page : Fiche école.
 
 - **Tableau de bord** : stockées / planifié, charge restante (dont en finitions), cadence de stockage contre cadence requise, effectif total, avancement par type, alertes (couverture faible, dépassements).
-- **Combinaisons** : bases existantes, création d'une base (le code est attribué), aperçu des références avec statut « nouvelle » ou « existe déjà », règles automatiques, palette.
+- **Combinaisons** : bases existantes, création d'une base (le code est attribué), aperçu des références avec statut « nouvelle » ou « existe déjà », règles automatiques, palette (ajout, modification et suppression d'une couleur par l'administrateur).
 - **Planification** : grille pièce × taille avec totaux, cellules ajustées surlignées, répartition par taille, formulaire et historique des ajustements (« avant → après », écart, motif, date : « 54 → 60 · +6 · Mesures réelles · 28 nov. »).
 - **Finitions** : tableau par pièce (planifié, reçu, en finitions, stocké), formulaire (mouvement, pièce, taille, quantité), derniers mouvements. Les deux mouvements seulement.
 - **Stock** : par pièce (planifié, stocké, reste, couverture), couvertures les plus faibles, dernière entrée.

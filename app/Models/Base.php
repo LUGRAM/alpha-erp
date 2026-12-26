@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\LibellePiece;
 use App\Enums\DetailCol;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -34,5 +35,18 @@ class Base extends Model
         return Attribute::make(
             get: fn () => 'B'.$this->id,
         );
+    }
+
+    /**
+     * La base en clair : « Bleu azur / gris », « Beige / marron, cravate », « Bleu azur / bleu marine,
+     * bandes bleu azur ». Le col n'est pas dit (c'est le cas courant), la cravate et les bandes le sont.
+     */
+    public function libelle(): string
+    {
+        $chemise = $this->couleurChemise->nom;
+
+        return $chemise.' / '.mb_strtolower($this->couleurSecondaire->nom)
+            .($this->detail_col === DetailCol::Cravate ? ', cravate' : '')
+            .($this->bandes_culotte ? ', bandes '.LibellePiece::accorder($chemise, feminin: true, pluriel: true) : '');
     }
 }

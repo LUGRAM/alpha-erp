@@ -9,32 +9,39 @@ use App\Models\Couleur;
 
 /**
  * Dérive les références de pièces à partir des couleurs d'une base. Aucun accès base de
- * données : les règles de domain.md section 3, et rien d'autre.
+ * données : les règles de domain.md section 3, et rien d'autre. Les mots fixes (CHE, COL, BAN, DET…)
+ * viennent de MotsDesReferences et des énumérations qu'elle rassemble, jamais d'une chaîne écrite ici.
  */
 class ReferenceGenerator
 {
     public function chemise(Couleur $couleurChemise, Couleur $couleurSecondaire, DetailCol $detailCol): string
     {
-        return "CHE-{$couleurChemise->code}-{$detailCol->value}-{$couleurSecondaire->code}";
+        return self::assembler(TypePiece::Chemise->value, $couleurChemise->code, $detailCol->value, $couleurSecondaire->code);
     }
 
     public function culotte(Couleur $couleurSecondaire, bool $avecBandes, ?Couleur $couleurChemise = null): string
     {
         if (! $avecBandes) {
-            return "CUL-{$couleurSecondaire->code}";
+            return self::assembler(TypePiece::Culotte->value, $couleurSecondaire->code);
         }
 
-        return "CUL-{$couleurSecondaire->code}-BAN-{$couleurChemise->code}";
+        return self::assembler(TypePiece::Culotte->value, $couleurSecondaire->code, MotsDesReferences::BANDES, $couleurChemise->code);
     }
 
     public function jupe(Couleur $couleurSecondaire): string
     {
-        return "JUP-{$couleurSecondaire->code}";
+        return self::assembler(TypePiece::Jupe->value, $couleurSecondaire->code);
     }
 
     public function robe(Couleur $couleurSecondaire, Couleur $couleurChemise, CoteRobe $cote): string
     {
-        return "ROB-{$couleurSecondaire->code}-DET-{$couleurChemise->code}-{$cote->value}";
+        return self::assembler(TypePiece::Robe->value, $couleurSecondaire->code, MotsDesReferences::DETAIL, $couleurChemise->code, $cote->value);
+    }
+
+    /** Les mots d'une référence, séparés par des tirets. */
+    private static function assembler(string ...$mots): string
+    {
+        return implode('-', $mots);
     }
 
     /**

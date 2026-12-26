@@ -6,6 +6,7 @@ use App\Domain\MouvementService;
 use App\Domain\PlanificationService;
 use App\Enums\MotifAjustement;
 use App\Enums\TypeMouvement;
+use App\Models\Couleur;
 use App\Models\Piece;
 use App\Models\Taille;
 use App\Models\User;
@@ -59,6 +60,12 @@ expect()->extend('toBeOne', function () {
 function pieceParReference(string $reference): Piece
 {
     return Piece::where('reference', $reference)->firstOrFail();
+}
+
+/** La couleur portant ce code (AZU, GRI…). */
+function couleurDeCode(string $code): Couleur
+{
+    return Couleur::where('code', $code)->firstOrFail();
 }
 
 /** La taille portant ce code (N0 à N5). */

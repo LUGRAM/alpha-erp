@@ -28,15 +28,24 @@ class LibellePiece
     /** @var array<int, Couleur>|null toutes les couleurs, chargées une fois par instance */
     private ?array $couleurs = null;
 
-    public function pour(Piece $piece): string
+    /**
+     * @param  bool  $detaille  dire aussi ce que la règle ajoute sans saisie : un col (ou une cravate) d'une
+     *                          autre couleur que la chemise amène des bandes de manches de cette couleur
+     *                          (« Chemise bleu maya, col et bandes de manches gris », écran Combinaisons)
+     */
+    public function pour(Piece $piece, bool $detaille = false): string
     {
         $chemise = $this->nomDeCouleur($piece->couleur_chemise_id);
         $secondaire = $this->nomDeCouleur($piece->couleur_secondaire_id);
+        $bandesDeManches = $detaille && $piece->couleur_chemise_id !== $piece->couleur_secondaire_id;
 
         return match ($piece->type) {
-            TypePiece::Chemise => 'Chemise '.self::accorder($chemise, feminin: true).', '.($piece->detail === DetailCol::Cravate->value
-                ? 'cravate '.self::accorder($secondaire, feminin: true)
-                : 'col '.self::accorder($secondaire)),
+            TypePiece::Chemise => 'Chemise '.self::accorder($chemise, feminin: true).', '.match (true) {
+                $piece->detail === DetailCol::Cravate->value && $bandesDeManches => 'cravate et bandes de manches '.self::accorder($secondaire, feminin: true, pluriel: true),
+                $piece->detail === DetailCol::Cravate->value => 'cravate '.self::accorder($secondaire, feminin: true),
+                $bandesDeManches => 'col et bandes de manches '.self::accorder($secondaire, pluriel: true),
+                default => 'col '.self::accorder($secondaire),
+            },
             TypePiece::Culotte => 'Culotte '.self::accorder($secondaire, feminin: true)
                 .($piece->avec_bandes ? ', bandes '.self::accorder($chemise, feminin: true, pluriel: true) : ''),
             TypePiece::Jupe => 'Jupe '.self::accorder($secondaire, feminin: true),
