@@ -35,11 +35,11 @@ Initiales : B1 AZU/GRI COL sans bandes ; B2 MAY/MAR COL sans bandes ; B3 BEI/MRO
 
 **Pièce** : `reference` (unique), `type` (CHE, CUL, JUP, ROB), couleurs et détails. Créée par le service de génération, jamais à la main.
 
-**École** : `nom` (unique, à la casse près), `effectif_garcons`, `effectif_filles`, `base_id`, `tenue_filles` (JUPE, ROBE_DEV, ROBE_DER). Ajoutée par l'administrateur (point ouvert 2), qui peut ensuite corriger son nom et ses effectifs (décision du propriétaire, 27 décembre 2026) et changer sa base ou la tenue des filles : le planifié se recalcule, les journaux ne bougent pas (les ajustements et ce qui est déjà en finitions ou en stock restent). Choix d'implémentation, à confirmer : une école compte au moins un élève.
+**École** : `nom` (unique, à la casse près), `effectif_garcons`, `effectif_filles`, `base_id`, `tenue_filles` (JUPE, ROBE_DEV, ROBE_DER). Ajoutée par l'administrateur, qui peut ensuite corriger son nom et ses effectifs (décision du propriétaire, 27 décembre 2026) et changer sa base ou la tenue des filles : le planifié se recalcule, les journaux ne bougent pas (les ajustements et ce qui est déjà en finitions ou en stock restent). Une école compte au moins un élève (décision du propriétaire, 27 décembre 2026).
 
 **Ajustement** (journal en ajout seul) : `piece_id`, `taille_id`, `delta` (entier signé), `planifie_avant` (planifié de la case au moment de l'écriture, trace historique ; décision du propriétaire du 25 décembre 2026), `motif` (MESURES_REELLES, MARGE_SECURITE, AUTRE ; un effectif qui change se corrige sur la fiche de l'école, jamais par un ajustement, pour ne pas compter deux fois : décision du propriétaire du 27 décembre 2026), `commentaire`, `auteur_id`, `created_at`.
 
-**Mouvement** (journal en ajout seul) : `piece_id`, `taille_id`, `type` (ENTREE_FINITIONS, STOCKAGE), `quantite` (> 0), `client_uuid` (unique, idempotence), `auteur_id`, `saisi_le` (horodatage appareil), `created_at`.
+**Mouvement** (journal en ajout seul) : `piece_id`, `taille_id`, `type` (ENTREE_FINITIONS, STOCKAGE, CORRECTION), `quantite` (> 0), `corrige` (ENTREE_FINITIONS ou STOCKAGE) et `motif`, obligatoires pour une CORRECTION et absents des autres mouvements, `client_uuid` (unique, idempotence), `auteur_id`, `saisi_le` (horodatage appareil), `created_at`.
 
 **Paramètres** : `date_rentree`, `pieces_par_eleve` (1 par défaut, voir point ouvert 5), `seuil_couverture_faible` (25 %, validé par le propriétaire le 18 décembre 2026), `date_demarrage` (premier jour de production suivi dans le logiciel ; décision du propriétaire du 18 décembre 2026, voir section 5). Saisis sur la page Paramètres, réservée à l'administrateur.
 
@@ -71,26 +71,28 @@ Les valeurs stockées dans un journal au moment de l'écriture sont des traces h
 
 - **Quantité calculée** d'une pièce = somme, sur les écoles, des élèves qui la portent × `pieces_par_eleve`. Par taille : quantité × répartition, arrondie par la méthode du plus fort reste, pour que la somme des tailles égale exactement le total.
 - **Planifié**(pièce, taille) = calculé + somme des `delta` des ajustements.
-- **Reçu en finitions** = somme des ENTREE_FINITIONS. **Stocké** = somme des STOCKAGE. **En finitions** = reçu − stocké.
+- **Reçu en finitions** = somme des ENTREE_FINITIONS − corrections d'entrées. **Stocké** = somme des STOCKAGE − corrections de stockages. **En finitions** = reçu − stocké.
 - **Totaux** : par pièce = somme des tailles ; par taille = somme des pièces ; par type (chemises, culottes, jupes, robes).
 - **Couverture** = stocké ÷ planifié. **Charge restante** = planifié − stocké. **Reste à recevoir** = planifié − reçu.
 - **Cadence de stockage** = stockages des 5 derniers jours travaillés ÷ 5. **Cadence requise** = charge restante ÷ jours travaillés restants jusqu'à `date_rentree`.
-- **Inventaire de départ** (décision du propriétaire, 18 décembre 2026) : au démarrage, ce qui existe déjà (stocké, en finitions) est saisi avec les mouvements ordinaires avant la `date_demarrage`. Ces mouvements comptent dans le reçu et le stocké, mais pas dans la cadence de stockage : les jours qui précèdent le démarrage sortent de la fenêtre des 5 jours. Choix d'implémentation à confirmer : les premiers jours, la moyenne porte sur les jours écoulés depuis le démarrage (moins de 5), et vaut 0 avant le démarrage.
+- **Inventaire de départ** (décision du propriétaire, 18 décembre 2026) : au démarrage, ce qui existe déjà (stocké, en finitions) est saisi avec les mouvements ordinaires avant la `date_demarrage`. Ces mouvements comptent dans le reçu et le stocké, mais pas dans la cadence de stockage : les jours qui précèdent le démarrage sortent de la fenêtre des 5 jours. Les premiers jours, la moyenne porte sur les jours écoulés depuis le démarrage (moins de 5), et vaut 0 avant le démarrage (décision du propriétaire, 27 décembre 2026).
+- **Corrections et cadence** (choix d'implémentation) : une correction de stockage se déduit le jour où elle est saisie ; la cadence ne descend pas sous 0.
 
 ## 6. Règles métier
 
 1. Un STOCKAGE ne dépasse jamais l'en-finitions de sa pièce et de sa taille : refus 422, code `STOCKAGE_SUPERIEUR_EN_FINITIONS`, avec la quantité disponible dans la réponse. Contrôle dans une transaction avec verrou sur la paire (pièce, taille).
 2. Une ENTREE_FINITIONS qui fait dépasser le planifié est acceptée et renvoie `alerte: DEPASSEMENT_PLANIFIE` avec l'excédent.
 3. Un mouvement dont le `client_uuid` existe déjà renvoie le mouvement existant (200), sans rien créer.
-4. Ajustements et mouvements : ni `UPDATE` ni `DELETE`. Une correction est une écriture inverse (ajustement opposé ; pour un mouvement erroné, voir point ouvert 4).
+4. Ajustements et mouvements : ni `UPDATE` ni `DELETE`. Une correction est une écriture de plus : ajustement opposé, ou mouvement CORRECTION (règle 7).
 5. Unicité des références en base. Unicité des couples (couleur_chemise, couleur_secondaire, detail_col, bandes_culotte) pour les bases.
 6. Dans une école en jupe, filles et garçons ont la même chemise (découle de la section 4, à tester).
+7. CORRECTION (décision du propriétaire, 27 décembre 2026) : réservée à l'administrateur, motif obligatoire. Elle retire une quantité des entrées en finitions ou des stockages d'une pièce et d'une taille ; retirer un stockage remet les pièces en finitions. Elle ne rend jamais négatifs l'en-finitions ni le stock : refus 422, code `CORRECTION_IMPOSSIBLE`, avec la quantité disponible, sous le même verrou que le stockage. Une quantité oubliée s'ajoute par un mouvement ordinaire.
 
 ## 7. Rôles
 
 - **Administrateur** : tout, dont la création de couleurs (validé) et leur modification (25 décembre 2026).
 - **Atelier** : saisie des mouvements, consultation.
-- Ajustements, bases et écoles : administrateur par défaut, en attendant le point ouvert 2.
+- Ajustements, bases, écoles et corrections de mouvements : administrateur seul (décision du propriétaire, 27 décembre 2026).
 - **Comptes** : créés par l'administrateur seul (pas d'inscription libre), page Comptes. Un compte se désactive, il ne se supprime pas : les journaux gardent leur auteur. Il reste toujours au moins un administrateur actif ; un administrateur ne peut ni se désactiver ni se retirer son rôle (décision du propriétaire, 25 décembre 2026).
 
 ## 8. Écrans
@@ -100,8 +102,8 @@ Menu : Tableau de bord, Combinaisons, Planification, Finitions, Stock, Écoles e
 - **Tableau de bord** : stockées / planifié, charge restante (dont en finitions), cadence de stockage contre cadence requise, effectif total, avancement par type, alertes (couverture faible, dépassements).
 - **Combinaisons** : bases existantes, création d'une base (le code est attribué), aperçu des références avec statut « nouvelle » ou « existe déjà », règles automatiques, palette (ajout, modification et suppression d'une couleur par l'administrateur).
 - **Planification** : grille pièce × taille avec totaux, cellules ajustées surlignées, répartition par taille, formulaire et historique des ajustements (« avant → après », écart, motif, date : « 54 → 60 · +6 · Mesures réelles · 28 nov. »).
-- **Finitions** : tableau par pièce (planifié, reçu, en finitions, stocké), formulaire (mouvement, pièce, taille, quantité), derniers mouvements. Les deux mouvements seulement.
-- **Stock** : par pièce (planifié, stocké, reste, couverture), couvertures les plus faibles, dernière entrée.
+- **Finitions** : tableau par pièce (planifié, reçu, en finitions, stocké), formulaire (mouvement, pièce, taille, quantité) avec l'en-finitions de la case dès que la pièce et la taille sont choisies, derniers mouvements. L'atelier a les deux mouvements ; l'administrateur a aussi la correction.
+- **Stock** : par pièce (planifié, stocké, reste, couverture), grille pièce × taille (stocké / planifié, couverture), couvertures les plus faibles, dernière entrée. Dans Stock et Finitions, les pièces sans planifié ni mouvement sont masquées ; un filtre les affiche.
 - **Écoles et effectifs** : chaque école (effectif, garçons, base, filles, tenue des filles) avec les totaux, ajout d'une école, bases de couleurs avec leurs écoles, pièces portées par au moins deux écoles.
 - **Fiche école** : effectifs, tenue des garçons et des filles selon la base, pièces partagées avec d'autres écoles, consommation par taille, et modification de l'école (nom, effectifs, base, tenue des filles), avec un aperçu des quantités avant et après et des pièces déjà reçues au-delà de leur nouveau planifié.
 
@@ -110,7 +112,7 @@ Les maquettes validées sont conservées par le propriétaire, qui peut en fourn
 ## 9. Points ouverts (ne pas trancher à la place du propriétaire)
 
 1. **Répartition par taille** : pourcentages par défaut éditables, issus des ventes passées, ou saisie directe ? Implémenter des pourcentages modifiables dans les paramètres.
-2. **Droits des ajustements** : administrateur seul, ou d'autres rôles ?
+2. Droits des ajustements : tranché, administrateur seul (section 7).
 3. **Paramètres réels** : date de rentrée.
-4. **Correction d'un mouvement erroné** : mouvement inverse typé (ex. `CORRECTION`) ou annulation référencée ? Ne pas l'implémenter sans décision ; signaler.
-5. **Pièces par élève** : 1 exemplaire de chaque pièce par élève, ou plus (deux chemises) ? Paramètre à 1 par défaut.
+4. Correction d'un mouvement erroné : tranché, mouvement CORRECTION (section 6, règle 7).
+5. **Pièces par élève** : 1 exemplaire de chaque pièce par élève, ou plus (deux chemises) ? Réglage unique, ou par type de pièce ? Paramètre à 1 par défaut.

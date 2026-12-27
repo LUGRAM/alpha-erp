@@ -42,7 +42,7 @@ function preparerBaseValidee(): array
     DB::unprepared(<<<'SQL'
         CREATE TRIGGER test_pause_stockage
             BEFORE INSERT ON mouvements
-            FOR EACH ROW WHEN (NEW.type = 'STOCKAGE')
+            FOR EACH ROW WHEN (NEW.type IN ('STOCKAGE', 'CORRECTION'))
             EXECUTE FUNCTION test_pause_stockage()
         SQL);
 
@@ -202,6 +202,26 @@ it('ne crée qu\'un mouvement quand le même client_uuid arrive dans deux requê
         expect($statuts)->toBe(['cree', 'rejoue'])
             ->and(array_unique(array_column($resultats, 'mouvement_id')))->toHaveCount(1)
             ->and((int) DB::table('mouvements')->where('type', 'STOCKAGE')->count())->toBe(1);
+    } finally {
+        viderBaseValidee();
+    }
+});
+
+it('laisse passer un seul d\'un stockage et d\'une correction concurrents sur les mêmes pièces', function () {
+    $base = preparerBaseValidee();
+
+    try {
+        $resultats = lancerEnParallele([
+            $base + ['type' => 'STOCKAGE', 'quantite' => 8, 'client_uuid' => (string) Str::uuid()],
+            $base + ['type' => 'CORRECTION', 'corrige' => 'ENTREE_FINITIONS', 'motif' => 'Erreur', 'quantite' => 8, 'client_uuid' => (string) Str::uuid()],
+        ]);
+
+        $statuts = array_column($resultats, 'statut');
+        sort($statuts);
+
+        expect($statuts)->toBe(['cree', 'refuse'])
+            ->and(collect($resultats)->firstWhere('statut', 'refuse')['disponible'])->toBe(2)
+            ->and(cumulsDeLaCase('CUL-GRI', 'N3')['enFinitions'])->toBe(2);
     } finally {
         viderBaseValidee();
     }

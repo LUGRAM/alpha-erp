@@ -21,8 +21,7 @@ use Livewire\Component;
  * Sous-page Fiche école, sous Écoles et effectifs (domain.md section 8) : effectifs, tenue selon la base,
  * pièces partagées avec d'autres écoles, pièces consommées par taille, et modification de l'école (nom,
  * effectifs, base, tenue des filles). Composant mince : la lecture et l'aperçu du changement viennent de LectureService, la
- * modification et ses règles d'EcoleService. Le droit de modifier est celui d'EcolePolicy (administrateur,
- * point ouvert 2).
+ * modification et ses règles d'EcoleService. Le droit de modifier est celui d'EcolePolicy (administrateur).
  */
 #[Layout('layouts.app')]
 class FicheEcole extends Component

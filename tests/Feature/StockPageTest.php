@@ -2,10 +2,13 @@
 
 use App\Domain\Lectures\BilanDeCase;
 use App\Domain\LectureService;
+use App\Domain\PlanificationService;
+use App\Enums\MotifAjustement;
 use App\Enums\Role;
 use App\Enums\TypeMouvement;
 use App\Livewire\Stock;
 use App\Models\Parametre;
+use App\Models\Piece;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Number;
@@ -115,6 +118,41 @@ describe('avec les données de démonstration', function () {
         Livewire::actingAs($this->atelier)->test(Stock::class)
             ->assertSeeInOrder(['Jupe grise', 'JUP-GRI', '0', '5', Number::format(-5), 'non planifiée'])
             ->assertSeeInOrder(['Jupe bleu marine', 'JUP-MAR', Number::format(580), Number::format(590), Number::format(-10)]);
+    });
+
+    it('montre le stock par taille : stocké, planifié et couverture', function () {
+        saisir('ROB-GRI-DET-AZU-DEV', 'N2', TypeMouvement::EntreeFinitions, 30);
+        saisir('ROB-GRI-DET-AZU-DEV', 'N2', TypeMouvement::Stockage, 20);
+
+        // Couverture N2 = 20/106 (seed-data.md, étape 2).
+        Livewire::actingAs($this->atelier)->test(Stock::class)
+            ->assertSeeInOrder([
+                'Stock par pièce et par taille', 'N°0', 'N°5', 'Total',
+                'ROB-GRI-DET-AZU-DEV', '0 / 53', '0 / 80', '20 / 106', Number::percentage(18), '0 / 132', '20 / 530', Number::percentage(3),
+                'Total', '20 / '.Number::format(4535),
+            ]);
+    });
+
+    it('masque les pièces sans planifié ni mouvement, sauf demande', function () {
+        // Deux ajustements qui s'annulent : planifié nul, sans mouvement.
+        $admin = User::where('email', 'admin@alpha-erp.test')->firstOrFail();
+        foreach ([5, -5] as $delta) {
+            app(PlanificationService::class)->ajuster(pieceParReference('JUP-GRI'), tailleParCode('N3'), $delta, MotifAjustement::Autre, $admin);
+        }
+        $masquees = Piece::count() - 11;
+
+        Livewire::actingAs($this->atelier)->test(Stock::class)
+            ->assertDontSee('JUP-GRI')
+            ->assertSee("Afficher aussi les pièces sans planifié ni mouvement ({$masquees})")
+            ->set('toutes', true)
+            ->assertSee('JUP-GRI')
+            ->assertSee('non planifiée')
+            // Les indicateurs ne bougent pas : 11 références planifiées.
+            ->assertViewHas('lecture', fn ($lecture) => $lecture->references() === 11);
+
+        // Un mouvement suffit à la montrer.
+        saisir('JUP-GRI', 'N3', TypeMouvement::EntreeFinitions, 5);
+        Livewire::actingAs($this->atelier)->test(Stock::class)->assertSee('JUP-GRI');
     });
 
     it('montre l\'état vide de la dernière entrée', function () {

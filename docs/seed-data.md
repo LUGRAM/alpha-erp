@@ -33,7 +33,7 @@ La répartition s'applique au total agrégé de la pièce (toutes écoles), pas 
 
 Total général : 4 535. Par type : chemises 1 895, culottes 1 315, jupes 580, robes 745.
 
-Contrôles : JUP-MAR = 310 (B) + 270 (D) ; la chemise des filles de B et D est celle des garçons ; aucune jupe grise n'existe (aucune école B1 en jupe) tant qu'on ne l'a pas créée.
+Contrôles : JUP-MAR = 310 (B) + 270 (D) ; la chemise des filles de B et D est celle des garçons ; aucune jupe grise n'est planifiée (aucune école B1 en jupe), même si B1 a généré la pièce JUP-GRI.
 
 ## Scénario de recette
 
@@ -43,4 +43,4 @@ Contrôles : JUP-MAR = 310 (B) + 270 (D) ; la chemise des filles de B et D est c
 4. Renvoi du mouvement 2 avec le même `client_uuid` → 200, stocké reste 20.
 5. Entrée en finitions CUL-MRO N3 : 60 → accepté, alerte `DEPASSEMENT_PLANIFIE`, excédent 6 (planifié 54).
 6. Ajustement CUL-MRO N3 : +6, motif MESURES_REELLES → planifié 60, plus d'alerte de dépassement sur cette case ; total CUL-MRO 221.
-7. Création de B5 (MAY/GRI, col, sans bandes) → CHE-MAY-COL-GRI, JUP-GRI, ROB-GRI-DET-MAY-DEV, ROB-GRI-DET-MAY-DER créées ; CUL-GRI réutilisée.
+7. Création de B5 (MAY/GRI, col, sans bandes) → CHE-MAY-COL-GRI, ROB-GRI-DET-MAY-DEV, ROB-GRI-DET-MAY-DER créées ; CUL-GRI et JUP-GRI réutilisées (B1 les a déjà générées).

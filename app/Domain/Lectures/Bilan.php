@@ -14,10 +14,12 @@ final readonly class Bilan
     /**
      * @param  list<Taille>  $tailles  dans l'ordre des tailles (N0 à N5)
      * @param  list<LigneBilan>  $lignes  par type de pièce (chemises, culottes, jupes, robes), puis par référence
+     * @param  int  $masquees  les pièces à planifié nul et sans mouvement, absentes des lignes
      */
     public function __construct(
         public array $tailles,
         public array $lignes,
+        public int $masquees = 0,
     ) {}
 
     public function ligne(string $reference): ?LigneBilan
@@ -29,6 +31,22 @@ final readonly class Bilan
         }
 
         return null;
+    }
+
+    /** @return array<string, BilanDeCase> le bilan de chaque taille, toutes pièces confondues */
+    public function parTaille(): array
+    {
+        $bilans = [];
+
+        foreach ($this->tailles as $taille) {
+            $bilans[$taille->code] = BilanDeCase::vide();
+
+            foreach ($this->lignes as $ligne) {
+                $bilans[$taille->code] = $bilans[$taille->code]->plus($ligne->cases[$taille->code]);
+            }
+        }
+
+        return $bilans;
     }
 
     public function total(): BilanDeCase

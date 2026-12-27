@@ -20,6 +20,7 @@ use App\Domain\Lectures\PieceDeLEcole;
 use App\Domain\Lectures\PieceModifiee;
 use App\Domain\Lectures\PiecePartagee;
 use App\Domain\Lectures\TableauDeBord;
+use App\Domain\Mouvements\CumulsSql;
 use App\Enums\TenueFilles;
 use App\Enums\TypeMouvement;
 use App\Models\Base;
@@ -52,8 +53,10 @@ class LectureService
      * Le planifié, le reçu et le stocké de chaque pièce et de chaque taille. Il liste les pièces qui ont
      * un planifié (besoin calculé ou ajustement) ou des mouvements : une pièce reçue sans être planifiée
      * (planifié nul) y figure, pour que rien de ce qui est en finitions ou en stock ne disparaisse.
+     *
+     * @param  bool  $avecInactives  ajouter les pièces à planifié nul et sans mouvement, masquées sinon
      */
-    public function bilan(): Bilan
+    public function bilan(bool $avecInactives = false): Bilan
     {
         $grille = $this->planification->grille();
 
@@ -61,29 +64,42 @@ class LectureService
             return new Bilan([], []);
         }
 
-        // Le reçu et le stocké de chaque case : une seule requête agrégée sur tout le journal.
+        // Le reçu et le stocké de chaque case : une seule requête agrégée sur tout le journal. Elle part des
+        // pièces, donc une pièce sans mouvement a une ligne sans taille : on sait ainsi combien il y en a.
         /** @var array<int, array<int, array{int, int}>> $mouvements pièce => taille => [reçu, stocké] */
         $mouvements = [];
-        $cumuls = DB::table('mouvements')
-            ->selectRaw(
-                'piece_id, taille_id, COALESCE(SUM(quantite) FILTER (WHERE type = ?), 0) AS recu, COALESCE(SUM(quantite) FILTER (WHERE type = ?), 0) AS stocke',
-                [TypeMouvement::EntreeFinitions->value, TypeMouvement::Stockage->value],
+        $connues = [];
+        $cumuls = DB::table('pieces')
+            ->leftJoinSub(
+                DB::table('mouvements')
+                    ->selectRaw('piece_id, taille_id, '.CumulsSql::RECU.' AS recu, '.CumulsSql::STOCKE.' AS stocke')
+                    ->groupBy('piece_id', 'taille_id'),
+                'cumuls', 'cumuls.piece_id', '=', 'pieces.id',
             )
-            ->groupBy('piece_id', 'taille_id')
-            ->get();
+            ->get(['pieces.id AS piece_id', 'taille_id', 'recu', 'stocke']);
 
         foreach ($cumuls as $cumul) {
-            $mouvements[(int) $cumul->piece_id][(int) $cumul->taille_id] = [(int) $cumul->recu, (int) $cumul->stocke];
+            $connues[(int) $cumul->piece_id] = true;
+
+            if ($cumul->taille_id !== null) {
+                $mouvements[(int) $cumul->piece_id][(int) $cumul->taille_id] = [(int) $cumul->recu, (int) $cumul->stocke];
+            }
         }
 
         $pieces = [];
         $planifies = [];
         foreach ($grille->lignes as $ligne) {
+            // Des ajustements qui s'annulent laissent une ligne à zéro : sans mouvement, la pièce est inactive.
+            $planifiee = array_filter($ligne->cellules, fn ($cellule) => $cellule->planifie() !== 0) !== [];
+            if (! $planifiee && ! isset($mouvements[$ligne->piece->id])) {
+                continue;
+            }
+
             $pieces[$ligne->piece->id] = $ligne->piece;
             $planifies[$ligne->piece->id] = $ligne->cellules;
         }
 
-        $manquantes = array_diff(array_keys($mouvements), array_keys($pieces));
+        $manquantes = array_diff(array_keys($avecInactives ? $connues : $mouvements), array_keys($pieces));
         if ($manquantes !== []) {
             foreach (Piece::query()->whereIn('id', $manquantes)->get() as $piece) {
                 $pieces[$piece->id] = $piece;
@@ -110,11 +126,11 @@ class LectureService
             $lignes[] = new LigneBilan($piece, $cases);
         }
 
-        return new Bilan($grille->tailles, $lignes);
+        return new Bilan($grille->tailles, $lignes, masquees: count($connues) - count($lignes));
     }
 
     /** La page Stock : le bilan par pièce et le dernier stockage. */
-    public function stock(): LectureStock
+    public function stock(bool $avecInactives = false): LectureStock
     {
         $dernierStockage = Mouvement::query()
             ->with(['piece', 'taille'])
@@ -122,7 +138,7 @@ class LectureService
             ->orderByDesc('id')
             ->first();
 
-        return new LectureStock($this->bilan(), $dernierStockage, Parametre::courant()->seuil_couverture_faible);
+        return new LectureStock($this->bilan($avecInactives), $dernierStockage, Parametre::courant()->seuil_couverture_faible);
     }
 
     /**
@@ -130,9 +146,9 @@ class LectureService
      *
      * @param  CarbonInterface|null  $aujourdhui  le jour de référence des cadences ; aujourd'hui par défaut
      */
-    public function finitions(?CarbonInterface $aujourdhui = null, int $limiteMouvements = 10): LectureFinitions
+    public function finitions(?CarbonInterface $aujourdhui = null, int $limiteMouvements = 10, bool $avecInactives = false): LectureFinitions
     {
-        $bilan = $this->bilan();
+        $bilan = $this->bilan($avecInactives);
 
         return new LectureFinitions(
             bilan: $bilan,
@@ -439,15 +455,18 @@ class LectureService
         $stockes = 0;
         if ($fenetre !== []) {
             $parJour = DB::table('mouvements')
-                ->where('type', TypeMouvement::Stockage->value)
                 ->whereBetween('saisi_le', [$fenetre[0]->startOfDay(), $fenetre[array_key_last($fenetre)]->endOfDay()])
-                ->selectRaw('saisi_le::date AS jour, SUM(quantite) AS quantite')
+                ->selectRaw('saisi_le::date AS jour, '.CumulsSql::STOCKE.' AS quantite')
                 ->groupByRaw('saisi_le::date')
                 ->pluck('quantite', 'jour');
 
             foreach ($fenetre as $jourTravaille) {
                 $stockes += (int) ($parJour[$jourTravaille->toDateString()] ?? 0);
             }
+
+            // Une correction compte le jour où elle est saisie : celle d'un stockage plus ancien que la
+            // fenêtre ne doit pas donner une cadence négative.
+            $stockes = max(0, $stockes);
         }
 
         $rentree = $parametre->date_rentree ? CarbonImmutable::instance($parametre->date_rentree)->startOfDay() : null;
@@ -474,12 +493,12 @@ class LectureService
     {
         // Le reçu cumulé de chaque case, mouvement après mouvement : une fonction de fenêtre sur le journal.
         $recents = DB::select(
-            "SELECT id, recu_cumule FROM (
-                SELECT id, SUM(quantite) FILTER (WHERE type = 'ENTREE_FINITIONS') OVER (PARTITION BY piece_id, taille_id ORDER BY id) AS recu_cumule
+            'SELECT id, recu_cumule FROM (
+                SELECT id, '.CumulsSql::RECU.' OVER (PARTITION BY piece_id, taille_id ORDER BY id) AS recu_cumule
                 FROM mouvements
              ) cumuls
              ORDER BY id DESC
-             LIMIT ?",
+             LIMIT ?',
             [$limite],
         );
 

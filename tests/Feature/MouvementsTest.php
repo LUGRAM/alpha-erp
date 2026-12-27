@@ -318,7 +318,7 @@ it('refuse en base un client_uuid en double, une quantité nulle et un type inco
         ->toThrow(QueryException::class);
     expect(fn () => DB::transaction(fn () => DB::table('mouvements')->insert($ligne(['quantite' => 0]))))
         ->toThrow(QueryException::class);
-    expect(fn () => DB::transaction(fn () => DB::table('mouvements')->insert($ligne(['type' => 'CORRECTION']))))
+    expect(fn () => DB::transaction(fn () => DB::table('mouvements')->insert($ligne(['type' => 'COUPE']))))
         ->toThrow(QueryException::class);
 
     expect(Mouvement::count())->toBe(1);
@@ -327,10 +327,11 @@ it('refuse en base un client_uuid en double, une quantité nulle et un type inco
 it('ne garde dans la table des mouvements ni date de modification ni total', function () {
     expect(Schema::getColumnListing('mouvements'))->toBe([
         'id', 'piece_id', 'taille_id', 'type', 'quantite', 'client_uuid', 'auteur_id', 'saisi_le', 'created_at',
+        'corrige', 'motif',
     ]);
 });
 
-it('liste les deux types de mouvement de domain.md, et pas de correction (point ouvert 4)', function () {
+it('liste les types de mouvement de domain.md', function () {
     expect(array_map(fn (TypeMouvement $type) => $type->value, TypeMouvement::cases()))
-        ->toBe(['ENTREE_FINITIONS', 'STOCKAGE']);
+        ->toBe(['ENTREE_FINITIONS', 'STOCKAGE', 'CORRECTION']);
 });

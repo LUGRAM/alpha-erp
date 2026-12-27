@@ -7,8 +7,7 @@ use App\Models\Ecole;
 use App\Models\User;
 
 /**
- * Qui peut ajouter ou modifier une école ? Administrateur par défaut, en attendant le point ouvert 2 de
- * domain.md (section 7). Pour ouvrir le droit à d'autres rôles, ce fichier est le seul à changer.
+ * Qui peut ajouter ou modifier une école ? L'administrateur seul (domain.md section 7, décision du propriétaire du 27 décembre 2026).
  */
 class EcolePolicy
 {

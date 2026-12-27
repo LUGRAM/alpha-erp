@@ -148,7 +148,7 @@ describe('avec les données de démonstration', function () {
         'effectif modifié, qui se corrige sur la fiche école' => [['pieceId' => 1, 'tailleId' => 1, 'nouvelleQuantite' => '5', 'motif' => 'EFFECTIF_MODIFIE'], 'motif'],
     ]);
 
-    // --- Droits (point ouvert 2 : administrateur seul) -----------------------------------------------
+    // --- Droits (administrateur seul) ----------------------------------------------------------------
 
     it('montre la grille à l\'atelier sans le formulaire d\'ajustement', function () {
         Livewire::actingAs($this->atelier)->test(Planification::class)

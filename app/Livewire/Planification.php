@@ -21,7 +21,7 @@ use Livewire\Component;
  * Écran Planification (domain.md section 8) : grille pièce × taille avec totaux et cases ajustées,
  * répartition par taille, formulaire et historique des ajustements. Composant mince : la grille et le
  * journal viennent de PlanificationService, qui calcule aussi l'écart à écrire (ajusterA()). Le droit
- * d'ajuster est celui d'AjustementPolicy (administrateur, point ouvert 2).
+ * d'ajuster est celui d'AjustementPolicy (administrateur).
  */
 #[Layout('layouts.app')]
 #[Title('Planification')]

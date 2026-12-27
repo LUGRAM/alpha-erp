@@ -69,6 +69,7 @@
                     @endforeach
                 </x-tableau>
             @endif
+            <x-filtre-pieces :masquees="$lecture->bilan->masquees" :toutes="$toutes" />
         </x-panneau>
 
         <div class="grid content-start gap-4 md:grid-cols-2 xl:grid-cols-1">
@@ -106,4 +107,42 @@
             </x-panneau>
         </div>
     </div>
+
+    @if ($lecture->bilan->lignes !== [])
+        <x-panneau titre="Stock par pièce et par taille" class="mt-4">
+            <x-tableau legende="Stocké, planifié et couverture par pièce et par taille">
+                <x-slot:entete>
+                    <th scope="col">Pièce</th>
+                    @foreach ($lecture->bilan->tailles as $taille)
+                        <th scope="col" class="num">{{ $taille->libelle() }}</th>
+                    @endforeach
+                    <th scope="col" class="num">Total</th>
+                </x-slot:entete>
+
+                @foreach ($lecture->bilan->lignes as $ligne)
+                    <tr wire:key="taille-{{ $ligne->piece->id }}">
+                        <td>
+                            {{ $libelles[$ligne->piece->id] ?? $ligne->piece->reference }}
+                            <span class="block text-xs text-encre-discrete">{{ $ligne->piece->reference }}</span>
+                        </td>
+                        @foreach ($lecture->bilan->tailles as $taille)
+                            <x-case-stock :bilan="$ligne->cases[$taille->code]" :seuil="$lecture->seuilCouvertureFaible" />
+                        @endforeach
+                        <x-case-stock :bilan="$ligne->total()" :seuil="$lecture->seuilCouvertureFaible" class="font-semibold" />
+                    </tr>
+                @endforeach
+
+                <x-slot:total>
+                    <td>Total</td>
+                    @foreach ($lecture->bilan->parTaille() as $bilan)
+                        <x-case-stock :bilan="$bilan" :seuil="$lecture->seuilCouvertureFaible" />
+                    @endforeach
+                    <x-case-stock :bilan="$total" :seuil="$lecture->seuilCouvertureFaible" />
+                </x-slot:total>
+            </x-tableau>
+            <p class="mt-3 text-xs text-encre-discrete">
+                Dans chaque case : stocké / planifié, puis la couverture, en jaune sous {{ Number::percentage($lecture->seuilCouvertureFaible) }}.
+            </p>
+        </x-panneau>
+    @endif
 </div>

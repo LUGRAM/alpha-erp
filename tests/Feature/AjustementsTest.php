@@ -195,7 +195,7 @@ it('ne garde ni date de modification ni total dans la table des ajustements, seu
     ]);
 });
 
-// --- Droits (point ouvert 2 de domain.md : administrateur seul, en attendant la décision) ---------
+// --- Droits (domain.md section 7 : administrateur seul) -----------------------------------------
 
 it('réserve la création d\'ajustements à l\'administrateur', function () {
     $atelier = User::factory()->create();

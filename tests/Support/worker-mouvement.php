@@ -7,9 +7,11 @@
  *
  * Protocole : le processus s'annonce (« pret ») une fois l'application démarrée, attend « go » sur
  * son entrée standard, enregistre le mouvement, puis écrit une ligne JSON avec le résultat.
- * Argument : un JSON {piece_id, taille_id, type, quantite, client_uuid, auteur_id}.
+ * Argument : un JSON {piece_id, taille_id, type, quantite, client_uuid, auteur_id}, et {corrige, motif}
+ * pour une correction.
  */
 
+use App\Domain\Exceptions\CorrectionImpossible;
 use App\Domain\Exceptions\StockageSuperieurEnFinitions;
 use App\Domain\MouvementService;
 use App\Enums\TypeMouvement;
@@ -37,17 +39,18 @@ fflush(STDOUT);
 fgets(STDIN);   // attend « go » : les deux processus partent ensemble
 
 try {
-    $resultat = $app->make(MouvementService::class)->enregistrer(
-        Piece::findOrFail($args['piece_id']),
-        Taille::findOrFail($args['taille_id']),
-        TypeMouvement::from($args['type']),
-        $args['quantite'],
-        $args['client_uuid'],
-        User::findOrFail($args['auteur_id']),
-    );
+    $service = $app->make(MouvementService::class);
+    $piece = Piece::findOrFail($args['piece_id']);
+    $taille = Taille::findOrFail($args['taille_id']);
+    $type = TypeMouvement::from($args['type']);
+    $auteur = User::findOrFail($args['auteur_id']);
+
+    $resultat = $type === TypeMouvement::Correction
+        ? $service->corriger($piece, $taille, TypeMouvement::from($args['corrige']), $args['quantite'], $args['motif'], $args['client_uuid'], $auteur)
+        : $service->enregistrer($piece, $taille, $type, $args['quantite'], $args['client_uuid'], $auteur);
 
     $sortie = ['statut' => $resultat->cree ? 'cree' : 'rejoue', 'mouvement_id' => $resultat->mouvement->id];
-} catch (StockageSuperieurEnFinitions $refus) {
+} catch (StockageSuperieurEnFinitions|CorrectionImpossible $refus) {
     $sortie = ['statut' => 'refuse', 'code' => $refus->codeMetier(), 'disponible' => $refus->disponible];
 }
 

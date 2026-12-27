@@ -57,6 +57,7 @@
                     </x-slot:total>
                 </x-tableau>
             @endif
+            <x-filtre-pieces :masquees="$lecture->bilan->masquees" :toutes="$toutes" />
         </x-panneau>
 
         <div class="grid content-start gap-4 md:grid-cols-2 xl:grid-cols-1">
@@ -68,15 +69,25 @@
                 @else
                     <form wire:submit="enregistrer" class="space-y-3">
                         <x-champ pour="type" libelle="Mouvement">
-                            <select id="type" class="champ" wire:model="type">
+                            <select id="type" class="champ" wire:model.live="type">
                                 @foreach ($types as $choix)
                                     <option value="{{ $choix->value }}">{{ $choix->libelle() }}</option>
                                 @endforeach
                             </select>
                         </x-champ>
 
+                        @if ($correction)
+                            <x-champ pour="corrige" libelle="Mouvement à corriger" aide="La quantité est retirée. Corriger un stockage remet les pièces en finitions.">
+                                <select id="corrige" class="champ" wire:model="corrige">
+                                    @foreach (\App\Enums\TypeMouvement::deLAtelier() as $choix)
+                                        <option value="{{ $choix->value }}">{{ $choix->libelle() }}</option>
+                                    @endforeach
+                                </select>
+                            </x-champ>
+                        @endif
+
                         <x-champ pour="pieceId" libelle="Pièce">
-                            <select id="pieceId" class="champ" wire:model="pieceId">
+                            <select id="pieceId" class="champ" wire:model.live="pieceId">
                                 <option value="">Choisir une pièce</option>
                                 @foreach ($pieces as $piece)
                                     <option value="{{ $piece->id }}">{{ $libelles[$piece->id] }}</option>
@@ -86,7 +97,7 @@
 
                         <div class="grid grid-cols-2 gap-3">
                             <x-champ pour="tailleId" libelle="Taille">
-                                <select id="tailleId" class="champ" wire:model="tailleId">
+                                <select id="tailleId" class="champ" wire:model.live="tailleId">
                                     <option value="">Choisir</option>
                                     @foreach ($tailles as $taille)
                                         <option value="{{ $taille->id }}">{{ $taille->libelle() }}</option>
@@ -94,10 +105,23 @@
                                 </select>
                             </x-champ>
 
-                            <x-champ pour="quantite" libelle="Quantité">
+                            <x-champ pour="quantite" :libelle="$correction ? 'Quantité à retirer' : 'Quantité'">
                                 <input id="quantite" type="text" inputmode="numeric" autocomplete="off" class="champ" wire:model="quantite">
                             </x-champ>
                         </div>
+
+                        @if ($caseChoisie)
+                            <p class="rounded-lg bg-piste px-3 py-2 text-sm text-encre-douce" wire:key="case-choisie">
+                                En finitions : <span class="font-semibold">{{ Number::format($caseChoisie->enFinitions()) }}</span>
+                                <span class="block text-xs">Planifié {{ Number::format($caseChoisie->planifie) }}, reçu {{ Number::format($caseChoisie->recu) }}, stocké {{ Number::format($caseChoisie->stocke) }}</span>
+                            </p>
+                        @endif
+
+                        @if ($correction)
+                            <x-champ pour="motif" libelle="Motif (obligatoire)">
+                                <input id="motif" type="text" maxlength="255" autocomplete="off" class="champ" wire:model="motif">
+                            </x-champ>
+                        @endif
 
                         @error('refus')
                             <p class="rounded-lg bg-danger-fond px-3 py-2 text-sm text-danger-texte">{{ $message }}</p>
@@ -129,9 +153,11 @@
                     @php $mouvement = $recent->mouvement; @endphp
                     <x-ligne wire:key="mouvement-{{ $mouvement->id }}">
                         <span class="font-semibold">{{ $libelles[$mouvement->piece_id] ?? $mouvement->piece->reference }}, {{ $mouvement->taille->libelle() }}</span>
-                        <span class="block text-xs text-encre-discrete">{{ $mouvement->type->libelle() }}</span>
+                        <span class="block text-xs text-encre-discrete">{{ $mouvement->type->libelle() }}@if ($mouvement->corrige) : {{ $mouvement->corrige->libelle() }} · {{ $mouvement->motif }}@endif</span>
                         <x-slot:fin>
-                            @if ($recent->depassement)
+                            @if ($mouvement->corrige)
+                                <x-etiquette>−{{ Number::format($mouvement->quantite) }}</x-etiquette>
+                            @elseif ($recent->depassement)
                                 <x-etiquette variante="alerte">+{{ Number::format($mouvement->quantite) }}, dépassement</x-etiquette>
                             @elseif ($mouvement->type === \App\Enums\TypeMouvement::Stockage)
                                 <x-etiquette variante="succes">+{{ Number::format($mouvement->quantite) }}</x-etiquette>

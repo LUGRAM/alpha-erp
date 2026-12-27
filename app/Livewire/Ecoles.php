@@ -21,7 +21,7 @@ use Livewire\Component;
  * Écran Écoles et effectifs (domain.md section 8) : les écoles avec leurs effectifs, leur base et la
  * tenue des filles, l'ajout d'une école, les bases de couleurs et les pièces partagées entre écoles.
  * Composant mince : la lecture vient de LectureService, l'ajout et ses règles d'EcoleService. Le droit
- * d'ajouter est celui d'EcolePolicy (administrateur, point ouvert 2). Une école se modifie sur sa fiche.
+ * d'ajouter est celui d'EcolePolicy (administrateur). Une école se modifie sur sa fiche.
  */
 #[Layout('layouts.app')]
 #[Title('Écoles et effectifs')]

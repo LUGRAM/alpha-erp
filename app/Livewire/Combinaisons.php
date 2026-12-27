@@ -25,7 +25,7 @@ use Livewire\Component;
  * attribué), aperçu des références avec leur statut « nouvelle » ou « existe déjà », règles appliquées
  * automatiquement et palette. Composant mince : l'aperçu, le code et la création viennent de
  * BaseService, les références de ReferenceGenerator, les règles de la palette de CouleurService. Les
- * droits sont ceux de BasePolicy (administrateur, point ouvert 2) et de CouleurPolicy (administrateur).
+ * droits sont ceux de BasePolicy (administrateur) et de CouleurPolicy (administrateur).
  */
 #[Layout('layouts.app')]
 #[Title('Combinaisons')]

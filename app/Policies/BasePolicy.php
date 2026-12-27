@@ -6,8 +6,7 @@ use App\Enums\Role;
 use App\Models\User;
 
 /**
- * Qui peut créer une base de couleurs ? Administrateur par défaut, en attendant le point ouvert 2 de
- * domain.md (section 7). Pour ouvrir le droit à d'autres rôles, ce fichier est le seul à changer.
+ * Qui peut créer une base de couleurs ? L'administrateur seul (domain.md section 7, décision du propriétaire du 27 décembre 2026).
  */
 class BasePolicy
 {

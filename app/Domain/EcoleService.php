@@ -10,8 +10,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Les écoles (domain.md section 2) : ajoutées et modifiées par l'administrateur (EcolePolicy, point
- * ouvert 2). Une école n'a que des effectifs, une base et une tenue des filles ; ses pièces et leurs
+ * Les écoles (domain.md section 2) : ajoutées et modifiées par l'administrateur (EcolePolicy). Une école n'a que des effectifs, une base et une tenue des filles ; ses pièces et leurs
  * quantités se calculent (PlanificationService), rien n'est écrit pour elles : changer ses
  * effectifs, sa base ou sa tenue change aussitôt le planifié, sans toucher aux journaux.
  */
@@ -91,7 +90,7 @@ class EcoleService
             throw new EcoleRefusee('filles', 'Le nombre de filles ne peut pas être négatif.');
         }
 
-        // Choix d'implémentation, facile à lever : une école sans élève ne consomme rien, c'est une erreur de saisie.
+        // Règle confirmée par le propriétaire (27 décembre 2026) : une école sans élève est une erreur de saisie.
         if ($garcons + $filles === 0) {
             throw new EcoleRefusee('effectifs', 'Une école compte au moins un élève : indiquez ses garçons ou ses filles.');
         }

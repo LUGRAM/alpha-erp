@@ -207,7 +207,7 @@ describe('avec les données de démonstration', function () {
         'quantité manquante' => [['pieceId' => 1, 'tailleId' => 1], 'quantite'],
         'quantité nulle' => [['pieceId' => 1, 'tailleId' => 1, 'quantite' => '0'], 'quantite'],
         'quantité non entière' => [['pieceId' => 1, 'tailleId' => 1, 'quantite' => 'trente'], 'quantite'],
-        'mouvement inconnu' => [['type' => 'CORRECTION', 'pieceId' => 1, 'tailleId' => 1, 'quantite' => '5'], 'type'],
+        'mouvement inconnu' => [['type' => 'COUPE', 'pieceId' => 1, 'tailleId' => 1, 'quantite' => '5'], 'type'],
         'pièce inconnue' => [['pieceId' => 999999, 'tailleId' => 1, 'quantite' => '5'], 'pieceId'],
     ]);
 
@@ -219,14 +219,38 @@ describe('avec les données de démonstration', function () {
         expect(Mouvement::count())->toBe(1);
     })->with(['admin@alpha-erp.test', 'atelier@alpha-erp.test']);
 
-    it('ne propose que les deux mouvements', function () {
+    it('ne propose que les deux mouvements à l\'atelier', function () {
         Livewire::actingAs($this->atelier)
             ->test(Finitions::class)
             ->assertSeeHtml('value="ENTREE_FINITIONS"')
             ->assertSeeHtml('value="STOCKAGE"')
-            ->assertSee('Finitions → Stock');
+            ->assertSee('Finitions → Stock')
+            ->assertDontSeeHtml('value="CORRECTION"');
+    });
 
-        expect(TypeMouvement::cases())->toHaveCount(2);
+    it('affiche l\'en-finitions de la case dès que la pièce et la taille sont choisies', function () {
+        saisir('ROB-GRI-DET-AZU-DEV', 'N2', TypeMouvement::EntreeFinitions, 30);
+        saisir('ROB-GRI-DET-AZU-DEV', 'N2', TypeMouvement::Stockage, 20);
+
+        Livewire::actingAs($this->atelier)->test(Finitions::class)
+            ->set('pieceId', pieceParReference('ROB-GRI-DET-AZU-DEV')->id)
+            ->assertDontSeeHtml('case-choisie')
+            ->set('tailleId', tailleParCode('N2')->id)
+            ->assertSeeHtml('En finitions : <span class="font-semibold">10</span>')
+            ->assertSee('Planifié 106, reçu 30, stocké 20')
+            ->set('tailleId', tailleParCode('N3')->id)
+            ->assertSee('Planifié 132, reçu 0, stocké 0')
+            // Une pièce sans planifié ni mouvement n'est pas dans le tableau : la case vaut zéro.
+            ->set('pieceId', pieceParReference('JUP-GRI')->id)
+            ->assertSee('Planifié 0, reçu 0, stocké 0');
+    });
+
+    it('masque les pièces sans planifié ni mouvement, sauf demande', function () {
+        Livewire::actingAs($this->atelier)->test(Finitions::class)
+            ->assertDontSee('JUP-GRI')
+            ->assertSee('Afficher aussi les pièces sans planifié ni mouvement')
+            ->set('toutes', true)
+            ->assertSee('JUP-GRI');
     });
 });
 
