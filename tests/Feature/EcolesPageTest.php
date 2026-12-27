@@ -20,17 +20,6 @@ use Livewire\Livewire;
  * 270 et 270. B2 et B4 ont la même couleur secondaire (MAR) : JUP-MAR est la seule pièce que portent deux
  * écoles. Les codes de base se lisent (B1…) : une transaction de test annulée ne rend pas ses numéros.
  */
-function ecoleNommee(string $nom): Ecole
-{
-    return Ecole::where('nom', $nom)->firstOrFail();
-}
-
-/** Les noms d'une liste d'écoles. */
-function nomsDesEcoles(array $ecoles): array
-{
-    return array_map(fn (Ecole $ecole) => $ecole->nom, $ecoles);
-}
-
 beforeEach(function () {
     $this->withoutVite();
 });

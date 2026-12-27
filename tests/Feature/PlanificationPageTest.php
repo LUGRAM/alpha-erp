@@ -93,6 +93,8 @@ describe('avec les données de démonstration', function () {
             ->set('pieceId', pieceParReference('CUL-MRO')->id)
             ->set('tailleId', tailleParCode('N3')->id)
             ->set('nouvelleQuantite', '60')
+            ->assertSee("Un effectif a changé ? Corrigez-le sur la fiche de l'école", false)
+            ->assertDontSee('Effectif modifié')
             ->set('motif', MotifAjustement::MesuresReelles->value)
             ->set('commentaire', '  Prise de mesures du 28 novembre  ')
             ->call('ajuster')
@@ -143,6 +145,7 @@ describe('avec les données de démonstration', function () {
         'quantité négative' => [['pieceId' => 1, 'tailleId' => 1, 'nouvelleQuantite' => '-3'], 'nouvelleQuantite'],
         'quantité non entière' => [['pieceId' => 1, 'tailleId' => 1, 'nouvelleQuantite' => 'cinquante'], 'nouvelleQuantite'],
         'motif inconnu' => [['pieceId' => 1, 'tailleId' => 1, 'nouvelleQuantite' => '5', 'motif' => 'HUMEUR'], 'motif'],
+        'effectif modifié, qui se corrige sur la fiche école' => [['pieceId' => 1, 'tailleId' => 1, 'nouvelleQuantite' => '5', 'motif' => 'EFFECTIF_MODIFIE'], 'motif'],
     ]);
 
     // --- Droits (point ouvert 2 : administrateur seul) -----------------------------------------------

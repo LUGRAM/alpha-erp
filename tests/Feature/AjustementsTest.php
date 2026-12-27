@@ -145,9 +145,9 @@ it('limite l\'historique et peut le filtrer par pièce', function () {
         ->and($this->service->historique(pieceParReference('CUL-MRO'))->pluck('delta')->all())->toBe([3, 1]);
 });
 
-it('liste les quatre motifs de domain.md', function () {
+it('liste les trois motifs de domain.md', function () {
     expect(array_map(fn (MotifAjustement $motif) => $motif->value, MotifAjustement::cases()))
-        ->toBe(['MESURES_REELLES', 'EFFECTIF_MODIFIE', 'MARGE_SECURITE', 'AUTRE']);
+        ->toBe(['MESURES_REELLES', 'MARGE_SECURITE', 'AUTRE']);
 });
 
 // --- Journal en ajout seul -------------------------------------------------------------------

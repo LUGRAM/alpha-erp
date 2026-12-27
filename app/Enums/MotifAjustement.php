@@ -2,10 +2,13 @@
 
 namespace App\Enums;
 
+/**
+ * Pourquoi un planifié est ajusté. Un changement d'effectif n'est pas un motif : il se corrige sur la fiche
+ * de l'école, et le planifié se recalcule. Un ajustement en plus le compterait deux fois.
+ */
 enum MotifAjustement: string
 {
     case MesuresReelles = 'MESURES_REELLES';
-    case EffectifModifie = 'EFFECTIF_MODIFIE';
     case MargeSecurite = 'MARGE_SECURITE';
     case Autre = 'AUTRE';
 
@@ -13,7 +16,6 @@ enum MotifAjustement: string
     {
         return match ($this) {
             self::MesuresReelles => 'Mesures réelles',
-            self::EffectifModifie => 'Effectif modifié',
             self::MargeSecurite => 'Marge de sécurité',
             self::Autre => 'Autre',
         };

@@ -130,6 +130,12 @@
                         </select>
                     </x-champ>
 
+                    <p class="text-xs text-encre-discrete">
+                        Un effectif a changé ? Corrigez-le sur la fiche de l'école
+                        (<a href="{{ route('ecoles') }}" wire:navigate class="text-accent hover:underline">Écoles et effectifs</a>) :
+                        le planifié se recalcule seul.
+                    </p>
+
                     <x-champ pour="commentaire" libelle="Commentaire (facultatif)">
                         <input id="commentaire" type="text" autocomplete="off" class="champ" wire:model="commentaire">
                     </x-champ>

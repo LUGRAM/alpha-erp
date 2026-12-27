@@ -3,6 +3,7 @@
 namespace App\Domain;
 
 use App\Domain\Lectures\AlerteCouverture;
+use App\Domain\Lectures\ApercuModificationEcole;
 use App\Domain\Lectures\BaseEtSesEcoles;
 use App\Domain\Lectures\Bilan;
 use App\Domain\Lectures\BilanDeCase;
@@ -13,10 +14,13 @@ use App\Domain\Lectures\LectureEcoles;
 use App\Domain\Lectures\LectureFinitions;
 use App\Domain\Lectures\LectureStock;
 use App\Domain\Lectures\LigneBilan;
+use App\Domain\Lectures\LigneDeTenue;
 use App\Domain\Lectures\MouvementRecent;
 use App\Domain\Lectures\PieceDeLEcole;
+use App\Domain\Lectures\PieceModifiee;
 use App\Domain\Lectures\PiecePartagee;
 use App\Domain\Lectures\TableauDeBord;
+use App\Enums\TenueFilles;
 use App\Enums\TypeMouvement;
 use App\Models\Base;
 use App\Models\Ecole;
@@ -199,16 +203,30 @@ class LectureService
         $mesPieces = $consommations[$cible->id];
         ksort($mesPieces, SORT_STRING);   // le type d'abord (CHE, CUL, JUP, ROB), puis la référence
 
-        $modeles = Piece::query()->whereIn('reference', array_keys($mesPieces))->get()->keyBy('reference');
+        // La tenue contient toutes les pièces consommées, et aussi celles d'un groupe absent (aucune fille).
+        $tenue = $this->planification->piecesDeLaTenue($cible->base, $cible->tenue_filles);
+        $modeles = Piece::query()->whereIn('reference', array_keys($tenue))->get()->keyBy('reference');
+        $modele = fn (string $reference): Piece => $modeles[$reference] ?? throw new LogicException(
+            "La pièce {$reference} n'existe pas : une base doit être créée par BaseService, qui génère ses pièces."
+        );
+
+        $lignesDeTenue = [];
+        foreach ([LigneDeTenue::GARCONS, LigneDeTenue::FILLES] as $groupe) {
+            foreach ($tenue as $reference => $porteurs) {
+                if ($porteurs[$groupe]) {
+                    $lignesDeTenue[] = new LigneDeTenue(
+                        groupe: $groupe,
+                        piece: $modele($reference),
+                        commeLesGarcons: $groupe === LigneDeTenue::FILLES && $porteurs[LigneDeTenue::GARCONS],
+                    );
+                }
+            }
+        }
 
         $pieces = [];
         foreach ($mesPieces as $reference => $consommation) {
-            $piece = $modeles[$reference] ?? throw new LogicException(
-                "La pièce {$reference} n'existe pas : une base doit être créée par BaseService, qui génère ses pièces."
-            );
-
             $pieces[] = new PieceDeLEcole(
-                piece: $piece,
+                piece: $modele($reference),
                 portePar: array_keys(array_filter($consommation['porteurs'])),
                 total: $consommation['quantite'],
                 parTaille: $this->planification->repartir($consommation['quantite']),
@@ -223,6 +241,55 @@ class LectureService
             garcons: $cible->effectif_garcons,
             filles: $cible->effectif_filles,
             piecesAProduire: array_sum(array_column($mesPieces, 'quantite')),
+            pieces: $pieces,
+            tenue: $lignesDeTenue,
+        );
+    }
+
+    /**
+     * Ce que changeraient, pour une école, ces effectifs, cette base et cette tenue des filles : les pièces dont sa
+     * quantité change, avant et après, et pour chacune ce que l'atelier en a déjà reçu face à son nouveau
+     * planifié (toutes écoles et ajustements compris). Rien n'est modifié.
+     */
+    public function apercuModification(Ecole $ecole, int $garcons, int $filles, Base $base, TenueFilles $tenue): ApercuModificationEcole
+    {
+        $parEleve = Parametre::courant()->pieces_par_eleve;
+        $actuelle = Ecole::query()->with(['base.couleurChemise', 'base.couleurSecondaire'])->findOrFail($ecole->id);
+        $base->loadMissing(['couleurChemise', 'couleurSecondaire']);
+
+        $avant = $this->consommationDeLEcole($actuelle, $parEleve);
+        $apres = $this->consommation($base, $tenue, $garcons, $filles, $parEleve);
+
+        $quantite = fn (array $consommation, string $reference): int => $consommation[$reference]['quantite'] ?? 0;
+        $changees = array_filter(
+            array_unique([...array_keys($avant), ...array_keys($apres)]),
+            fn (string $reference) => $quantite($avant, $reference) !== $quantite($apres, $reference),
+        );
+        sort($changees, SORT_STRING);   // le type d'abord (CHE, CUL, JUP, ROB), puis la référence
+
+        $bilan = $changees === [] ? null : $this->bilan();
+        $modeles = Piece::query()->whereIn('reference', $changees)->get()->keyBy('reference');
+
+        $pieces = [];
+        foreach ($changees as $reference) {
+            $total = $bilan?->ligne($reference)?->total() ?? BilanDeCase::vide();
+            $ecart = $quantite($apres, $reference) - $quantite($avant, $reference);
+
+            $pieces[] = new PieceModifiee(
+                piece: $modeles[$reference] ?? throw new LogicException(
+                    "La pièce {$reference} n'existe pas : une base doit être créée par BaseService, qui génère ses pièces."
+                ),
+                avant: $quantite($avant, $reference),
+                apres: $quantite($apres, $reference),
+                recu: $total->recu,
+                // Le planifié d'une pièce est la somme de ses tailles : seule la part de l'école change.
+                planifieApres: $total->planifie + $ecart,
+            );
+        }
+
+        return new ApercuModificationEcole(
+            piecesAvant: array_sum(array_column($avant, 'quantite')),
+            piecesApres: array_sum(array_column($apres, 'quantite')),
             pieces: $pieces,
         );
     }
@@ -296,17 +363,27 @@ class LectureService
      */
     private function consommationDeLEcole(Ecole $ecole, int $parEleve): array
     {
+        return $this->consommation($ecole->base, $ecole->tenue_filles, $ecole->effectif_garcons, $ecole->effectif_filles, $parEleve);
+    }
+
+    /**
+     * Ce que consommeraient ces effectifs avec cette base et cette tenue des filles (voir consommationDeLEcole).
+     *
+     * @return array<string, array{porteurs: array{garcons: bool, filles: bool}, quantite: int}>
+     */
+    private function consommation(Base $base, TenueFilles $tenue, int $garcons, int $filles, int $parEleve): array
+    {
         $consommation = [];
 
-        foreach ($this->planification->piecesDeLaTenue($ecole->base, $ecole->tenue_filles) as $reference => $porteurs) {
-            $quantite = (($porteurs['garcons'] ? $ecole->effectif_garcons : 0) + ($porteurs['filles'] ? $ecole->effectif_filles : 0)) * $parEleve;
+        foreach ($this->planification->piecesDeLaTenue($base, $tenue) as $reference => $porteurs) {
+            $quantite = (($porteurs['garcons'] ? $garcons : 0) + ($porteurs['filles'] ? $filles : 0)) * $parEleve;
 
             if ($quantite > 0) {
                 $consommation[$reference] = [
                     // Qui la porte réellement : une école sans fille n'a pas de jupe, ni de filles qui portent la chemise.
                     'porteurs' => [
-                        'garcons' => $porteurs['garcons'] && $ecole->effectif_garcons > 0,
-                        'filles' => $porteurs['filles'] && $ecole->effectif_filles > 0,
+                        'garcons' => $porteurs['garcons'] && $garcons > 0,
+                        'filles' => $porteurs['filles'] && $filles > 0,
                     ],
                     'quantite' => $quantite,
                 ];

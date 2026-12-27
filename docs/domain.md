@@ -35,9 +35,9 @@ Initiales : B1 AZU/GRI COL sans bandes ; B2 MAY/MAR COL sans bandes ; B3 BEI/MRO
 
 **Pièce** : `reference` (unique), `type` (CHE, CUL, JUP, ROB), couleurs et détails. Créée par le service de génération, jamais à la main.
 
-**École** : `nom` (unique, à la casse près), `effectif_garcons`, `effectif_filles`, `base_id`, `tenue_filles` (JUPE, ROBE_DEV, ROBE_DER). Ajoutée par l'administrateur (point ouvert 2). Choix d'implémentation, à confirmer : une école compte au moins un élève.
+**École** : `nom` (unique, à la casse près), `effectif_garcons`, `effectif_filles`, `base_id`, `tenue_filles` (JUPE, ROBE_DEV, ROBE_DER). Ajoutée par l'administrateur (point ouvert 2), qui peut ensuite corriger son nom et ses effectifs (décision du propriétaire, 27 décembre 2026) et changer sa base ou la tenue des filles : le planifié se recalcule, les journaux ne bougent pas (les ajustements et ce qui est déjà en finitions ou en stock restent). Choix d'implémentation, à confirmer : une école compte au moins un élève.
 
-**Ajustement** (journal en ajout seul) : `piece_id`, `taille_id`, `delta` (entier signé), `planifie_avant` (planifié de la case au moment de l'écriture, trace historique ; décision du propriétaire du 25 décembre 2026), `motif` (MESURES_REELLES, EFFECTIF_MODIFIE, MARGE_SECURITE, AUTRE), `commentaire`, `auteur_id`, `created_at`.
+**Ajustement** (journal en ajout seul) : `piece_id`, `taille_id`, `delta` (entier signé), `planifie_avant` (planifié de la case au moment de l'écriture, trace historique ; décision du propriétaire du 25 décembre 2026), `motif` (MESURES_REELLES, MARGE_SECURITE, AUTRE ; un effectif qui change se corrige sur la fiche de l'école, jamais par un ajustement, pour ne pas compter deux fois : décision du propriétaire du 27 décembre 2026), `commentaire`, `auteur_id`, `created_at`.
 
 **Mouvement** (journal en ajout seul) : `piece_id`, `taille_id`, `type` (ENTREE_FINITIONS, STOCKAGE), `quantite` (> 0), `client_uuid` (unique, idempotence), `auteur_id`, `saisi_le` (horodatage appareil), `created_at`.
 
@@ -103,7 +103,7 @@ Menu : Tableau de bord, Combinaisons, Planification, Finitions, Stock, Écoles e
 - **Finitions** : tableau par pièce (planifié, reçu, en finitions, stocké), formulaire (mouvement, pièce, taille, quantité), derniers mouvements. Les deux mouvements seulement.
 - **Stock** : par pièce (planifié, stocké, reste, couverture), couvertures les plus faibles, dernière entrée.
 - **Écoles et effectifs** : chaque école (effectif, garçons, base, filles, tenue des filles) avec les totaux, ajout d'une école, bases de couleurs avec leurs écoles, pièces portées par au moins deux écoles.
-- **Fiche école** : effectifs, base, tenue des filles, pièces partagées avec d'autres écoles, consommation par taille ; c'est là qu'une école se modifie.
+- **Fiche école** : effectifs, tenue des garçons et des filles selon la base, pièces partagées avec d'autres écoles, consommation par taille, et modification de l'école (nom, effectifs, base, tenue des filles), avec un aperçu des quantités avant et après et des pièces déjà reçues au-delà de leur nouveau planifié.
 
 Les maquettes validées sont conservées par le propriétaire, qui peut en fournir des captures.
 

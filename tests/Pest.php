@@ -7,6 +7,7 @@ use App\Domain\PlanificationService;
 use App\Enums\MotifAjustement;
 use App\Enums\TypeMouvement;
 use App\Models\Couleur;
+use App\Models\Ecole;
 use App\Models\Piece;
 use App\Models\Taille;
 use App\Models\User;
@@ -66,6 +67,18 @@ function pieceParReference(string $reference): Piece
 function couleurDeCode(string $code): Couleur
 {
     return Couleur::where('code', $code)->firstOrFail();
+}
+
+/** L'école portant ce nom (« École A »…). */
+function ecoleNommee(string $nom): Ecole
+{
+    return Ecole::where('nom', $nom)->firstOrFail();
+}
+
+/** Les noms d'une liste d'écoles. */
+function nomsDesEcoles(array $ecoles): array
+{
+    return array_map(fn (Ecole $ecole) => $ecole->nom, $ecoles);
 }
 
 /** La taille portant ce code (N0 à N5). */
