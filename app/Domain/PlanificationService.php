@@ -9,6 +9,7 @@ use App\Domain\Planification\PlusFortReste;
 use App\Enums\CoteRobe;
 use App\Enums\MotifAjustement;
 use App\Enums\TenueFilles;
+use App\Enums\TypePiece;
 use App\Models\Ajustement;
 use App\Models\Base;
 use App\Models\Parametre;
@@ -31,14 +32,36 @@ class PlanificationService
 
     /**
      * Besoin calculé de chaque pièce, toutes écoles confondues et avant répartition par taille :
-     * les élèves qui la portent × `pieces_par_eleve`. Les pièces sans besoin sont absentes.
+     * l'effectif concerné × le coefficient de production du type, arrondi au-dessus (Coefficients). L'arrondi
+     * porte sur le total des écoles, une seule fois. Les pièces sans besoin sont absentes.
      *
      * @return array<int, int> id de la pièce => quantité
      */
     public function quantitesCalculees(): array
     {
-        $piecesParEleve = Parametre::courant()->pieces_par_eleve;
+        $effectifs = $this->effectifsParReference();
+        $ids = Piece::query()->whereIn('reference', array_keys($effectifs))->pluck('id', 'reference');
+        $coefficients = Parametre::courant()->coefficients();
 
+        $quantites = [];
+        foreach ($effectifs as $reference => $effectif) {
+            $id = $ids[$reference] ?? throw new LogicException(
+                "La pièce {$reference} n'existe pas : une base doit être créée par BaseService, qui génère ses pièces."
+            );
+
+            $quantites[$id] = $coefficients->quantite($effectif, TypePiece::deLaReference($reference));
+        }
+
+        return $quantites;
+    }
+
+    /**
+     * L'effectif concerné par chaque pièce, toutes écoles confondues. Les pièces que personne ne porte sont absentes.
+     *
+     * @return array<string, int> référence => effectif
+     */
+    public function effectifsParReference(): array
+    {
         // Une requête agrégée : les effectifs par base et par tenue des filles, quel que soit le nombre d'écoles.
         $groupes = DB::table('ecoles')
             ->selectRaw('base_id, tenue_filles, SUM(effectif_garcons) AS garcons, SUM(effectif_filles) AS filles')
@@ -54,8 +77,8 @@ class PlanificationService
             ->findMany($groupes->pluck('base_id')->unique())
             ->keyBy('id');
 
-        /** @var array<string, int> $eleves référence => nombre d'élèves qui la portent */
-        $eleves = [];
+        /** @var array<string, int> $effectifs */
+        $effectifs = [];
 
         foreach ($groupes as $groupe) {
             $garcons = (int) $groupe->garcons;
@@ -64,28 +87,13 @@ class PlanificationService
             $tenue = $this->piecesDeLaTenue($bases[$groupe->base_id], TenueFilles::from($groupe->tenue_filles));
 
             foreach ($tenue as $reference => $porteurs) {
-                $eleves[$reference] = ($eleves[$reference] ?? 0)
+                $effectifs[$reference] = ($effectifs[$reference] ?? 0)
                     + ($porteurs['garcons'] ? $garcons : 0)
                     + ($porteurs['filles'] ? $filles : 0);
             }
         }
 
-        $ids = Piece::query()->whereIn('reference', array_keys($eleves))->pluck('id', 'reference');
-
-        $quantites = [];
-        foreach ($eleves as $reference => $nombre) {
-            if ($nombre === 0) {
-                continue;
-            }
-
-            $id = $ids[$reference] ?? throw new LogicException(
-                "La pièce {$reference} n'existe pas : une base doit être créée par BaseService, qui génère ses pièces."
-            );
-
-            $quantites[$id] = $nombre * $piecesParEleve;
-        }
-
-        return $quantites;
+        return array_filter($effectifs);
     }
 
     /**

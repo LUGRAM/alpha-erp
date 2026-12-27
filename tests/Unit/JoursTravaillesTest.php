@@ -51,8 +51,8 @@ it('ignore l\'heure du jour', function () {
         ->toBe(['2026-12-26', '2026-12-28']);
 });
 
-it('compte les jours travaillés restants jusqu\'à la rentrée, rentrée exclue', function (string $depuis, string $rentree, int $attendu) {
-    expect(JoursTravailles::restants(CarbonImmutable::parse($depuis), CarbonImmutable::parse($rentree)))->toBe($attendu);
+it('compte les jours travaillés restants jusqu\'à la date limite, elle-même exclue', function (string $depuis, string $limite, int $attendu) {
+    expect(JoursTravailles::restants(CarbonImmutable::parse($depuis), CarbonImmutable::parse($limite)))->toBe($attendu);
 })->with([
     'deux semaines, vendredis et dimanches ignorés' => ['2026-12-21', '2027-01-04', 10],   // 4 + samedi + 4 + samedi
     'depuis un lundi, une semaine plus tard' => ['2026-12-28', '2027-01-04', 5],
@@ -69,16 +69,16 @@ it('compte comme une énumération jour par jour, quelles que soient les dates',
 
     for ($i = 0; $i < 200; $i++) {
         $depuis = CarbonImmutable::parse('2026-12-01')->addDays(mt_rand(0, 400));
-        $rentree = $depuis->addDays(mt_rand(0, 120));
+        $limite = $depuis->addDays(mt_rand(0, 120));
 
         $attendu = 0;
-        for ($jour = $depuis; $jour < $rentree; $jour = $jour->addDay()) {
+        for ($jour = $depuis; $jour < $limite; $jour = $jour->addDay()) {
             $attendu += in_array($jour->dayOfWeekIso, [1, 2, 3, 4, 6], true) ? 1 : 0;
         }
 
-        $obtenu = JoursTravailles::restants($depuis, $rentree);
+        $obtenu = JoursTravailles::restants($depuis, $limite);
         if ($obtenu !== $attendu) {
-            $ecarts[] = "{$depuis->toDateString()} → {$rentree->toDateString()} : {$obtenu} au lieu de {$attendu}";
+            $ecarts[] = "{$depuis->toDateString()} → {$limite->toDateString()} : {$obtenu} au lieu de {$attendu}";
         }
     }
 

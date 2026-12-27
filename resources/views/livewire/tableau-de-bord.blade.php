@@ -11,13 +11,22 @@
     $depassements = array_slice($tableau->depassements, 0, $limite);
     $depassementsEnPlus = count($tableau->depassements) - count($depassements);
 
+    $limiteStock = $tableau->cadences->dateLimiteStock;
+    $jour = fn ($date) => $date->translatedFormat('j M Y');
+    $noteDesJours = $limiteStock
+        ? 'avant la date limite de stock, '.$jour($limiteStock)
+        : 'date limite de stock à renseigner';
+    if ($tableau->rentreeDesClasses) {
+        $noteDesJours .= ' ; rentrée des classes : '.$jour($tableau->rentreeDesClasses);
+    }
+
     $pieces = fn (int $nombre) => Number::format($nombre).' '.($nombre <= 1 ? 'pièce' : 'pièces');
 @endphp
 
 <div>
     <x-entete-page titre="Tableau de bord" sous-titre="Rentrée 2027-2028, finitions et stock" />
 
-    <div class="mb-4 grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(190px,1fr))]">
+    <div class="mb-4 grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(170px,1fr))]">
         <x-indicateur
             libelle="Pièces stockées"
             :valeur="$total->stocke"
@@ -30,6 +39,11 @@
             :note="'pièces à stocker, dont '.Number::format($total->enFinitions()).' en finitions'"
         />
         <x-indicateur-stockage :cadences="$tableau->cadences" />
+        <x-indicateur
+            libelle="Jours travaillés restants"
+            :valeur="$tableau->cadences->joursTravaillesRestants ?? '–'"
+            :note="$noteDesJours"
+        />
         <x-indicateur
             libelle="Effectif total"
             :valeur="$tableau->effectifTotal"

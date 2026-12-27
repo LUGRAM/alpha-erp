@@ -39,12 +39,12 @@ final class JoursTravailles
     }
 
     /**
-     * Les jours travaillés restants de $depuis (compté s'il est travaillé) jusqu'à la rentrée, qui n'est
-     * pas comptée : la rentrée n'est plus un jour de production.
+     * Les jours travaillés restants de $depuis (compté s'il est travaillé) avant $limite, qui n'est
+     * pas comptée : ce jour-là, tout doit déjà être stocké.
      */
-    public static function restants(CarbonInterface $depuis, CarbonInterface $rentree): int
+    public static function restants(CarbonInterface $depuis, CarbonInterface $limite): int
     {
-        $fin = CarbonImmutable::instance($rentree)->startOfDay();
+        $fin = CarbonImmutable::instance($limite)->startOfDay();
         $restants = 0;
 
         for ($jour = CarbonImmutable::instance($depuis)->startOfDay(); $jour < $fin; $jour = $jour->addDay()) {

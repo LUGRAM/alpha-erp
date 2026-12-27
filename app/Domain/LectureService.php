@@ -21,8 +21,10 @@ use App\Domain\Lectures\PieceModifiee;
 use App\Domain\Lectures\PiecePartagee;
 use App\Domain\Lectures\TableauDeBord;
 use App\Domain\Mouvements\CumulsSql;
+use App\Domain\Planification\Coefficients;
 use App\Enums\TenueFilles;
 use App\Enums\TypeMouvement;
+use App\Enums\TypePiece;
 use App\Models\Base;
 use App\Models\Ecole;
 use App\Models\Mouvement;
@@ -182,27 +184,28 @@ class LectureService
             alertesCouverture: $this->alertesCouverture($bilan, $parametre->seuil_couverture_faible),
             depassements: $bilan->depassements(),
             seuilCouvertureFaible: $parametre->seuil_couverture_faible,
+            rentreeDesClasses: $parametre->date_rentree_classes ? CarbonImmutable::instance($parametre->date_rentree_classes) : null,
         );
     }
 
     /**
-     * La fiche d'une école : effectifs, pièces consommées par taille, qui porte quoi, et les autres écoles
+     * La fiche d'une école : effectifs, pièces à produire par taille, qui porte quoi, et les autres écoles
      * qui partagent chaque pièce.
      *
      * La répartition par taille s'applique à la quantité de l'école, par la méthode du plus fort reste : la
      * somme des tailles égale le total de la pièce pour l'école. Pour une pièce partagée, la somme des écoles
-     * peut donc différer d'une unité ou deux de la grille de planification, qui répartit le total agrégé de
-     * la pièce (domain.md section 5).
+     * peut donc différer de quelques unités de la grille de planification, qui arrondit et répartit le total
+     * agrégé de la pièce (domain.md section 5).
      */
     public function ficheEcole(Ecole $ecole): FicheEcole
     {
-        $parEleve = Parametre::courant()->pieces_par_eleve;
+        $coefficients = Parametre::courant()->coefficients();
 
         $ecoles = Ecole::query()->with(['base.couleurChemise', 'base.couleurSecondaire'])->get();
         $cible = $ecoles->firstWhere('id', $ecole->id)
             ?? throw new LogicException("L'école {$ecole->nom} n'est pas enregistrée.");
 
-        $consommations = $this->consommations($ecoles, $parEleve);
+        $consommations = $this->consommations($ecoles, $coefficients);
 
         /** @var array<string, list<Ecole>> $partageurs référence => les autres écoles qui la consomment */
         $partageurs = [];
@@ -269,12 +272,12 @@ class LectureService
      */
     public function apercuModification(Ecole $ecole, int $garcons, int $filles, Base $base, TenueFilles $tenue): ApercuModificationEcole
     {
-        $parEleve = Parametre::courant()->pieces_par_eleve;
+        $coefficients = Parametre::courant()->coefficients();
         $actuelle = Ecole::query()->with(['base.couleurChemise', 'base.couleurSecondaire'])->findOrFail($ecole->id);
         $base->loadMissing(['couleurChemise', 'couleurSecondaire']);
 
-        $avant = $this->consommationDeLEcole($actuelle, $parEleve);
-        $apres = $this->consommation($base, $tenue, $garcons, $filles, $parEleve);
+        $avant = $this->consommationDeLEcole($actuelle, $coefficients);
+        $apres = $this->consommation($base, $tenue, $garcons, $filles, $coefficients);
 
         $quantite = fn (array $consommation, string $reference): int => $consommation[$reference]['quantite'] ?? 0;
         $changees = array_filter(
@@ -284,12 +287,18 @@ class LectureService
         sort($changees, SORT_STRING);   // le type d'abord (CHE, CUL, JUP, ROB), puis la référence
 
         $bilan = $changees === [] ? null : $this->bilan();
+        $effectifs = $changees === [] ? [] : $this->planification->effectifsParReference();
         $modeles = Piece::query()->whereIn('reference', $changees)->get()->keyBy('reference');
 
         $pieces = [];
         foreach ($changees as $reference) {
             $total = $bilan?->ligne($reference)?->total() ?? BilanDeCase::vide();
-            $ecart = $quantite($apres, $reference) - $quantite($avant, $reference);
+
+            // Le planifié arrondit le total des écoles, pas chaque école : son écart se calcule sur ce total.
+            $type = TypePiece::deLaReference($reference);
+            $effectif = $effectifs[$reference] ?? 0;
+            $effectifApres = $effectif - ($avant[$reference]['effectif'] ?? 0) + ($apres[$reference]['effectif'] ?? 0);
+            $ecart = $coefficients->quantite($effectifApres, $type) - $coefficients->quantite($effectif, $type);
 
             $pieces[] = new PieceModifiee(
                 piece: $modeles[$reference] ?? throw new LogicException(
@@ -318,7 +327,7 @@ class LectureService
     public function ecoles(): LectureEcoles
     {
         $ecoles = Ecole::query()->with(['base.couleurChemise', 'base.couleurSecondaire'])->orderBy('nom')->get();
-        $consommations = $this->consommations($ecoles, Parametre::courant()->pieces_par_eleve);
+        $consommations = $this->consommations($ecoles, Parametre::courant()->coefficients());
 
         /** @var array<string, list<Ecole>> $porteuses référence => les écoles qui la portent, par nom */
         $porteuses = [];
@@ -359,13 +368,13 @@ class LectureService
      * Ce que consomme chaque école, indexé par l'identifiant de l'école.
      *
      * @param  Collection<int, Ecole>  $ecoles
-     * @return array<int, array<string, array{porteurs: array{garcons: bool, filles: bool}, quantite: int}>>
+     * @return array<int, array<string, array{porteurs: array{garcons: bool, filles: bool}, effectif: int, quantite: int}>>
      */
-    private function consommations(Collection $ecoles, int $parEleve): array
+    private function consommations(Collection $ecoles, Coefficients $coefficients): array
     {
         $consommations = [];
         foreach ($ecoles as $ecole) {
-            $consommations[$ecole->id] = $this->consommationDeLEcole($ecole, $parEleve);
+            $consommations[$ecole->id] = $this->consommationDeLEcole($ecole, $coefficients);
         }
 
         return $consommations;
@@ -373,35 +382,36 @@ class LectureService
 
     /**
      * Ce que consomme une école : pour chaque pièce de sa tenue, qui la porte et en quelle quantité
-     * (élèves qui la portent × pieces_par_eleve). Les pièces à quantité nulle sont absentes.
+     * (effectif concerné × coefficient de production du type). Les pièces à quantité nulle sont absentes.
      *
-     * @return array<string, array{porteurs: array{garcons: bool, filles: bool}, quantite: int}>
+     * @return array<string, array{porteurs: array{garcons: bool, filles: bool}, effectif: int, quantite: int}>
      */
-    private function consommationDeLEcole(Ecole $ecole, int $parEleve): array
+    private function consommationDeLEcole(Ecole $ecole, Coefficients $coefficients): array
     {
-        return $this->consommation($ecole->base, $ecole->tenue_filles, $ecole->effectif_garcons, $ecole->effectif_filles, $parEleve);
+        return $this->consommation($ecole->base, $ecole->tenue_filles, $ecole->effectif_garcons, $ecole->effectif_filles, $coefficients);
     }
 
     /**
      * Ce que consommeraient ces effectifs avec cette base et cette tenue des filles (voir consommationDeLEcole).
      *
-     * @return array<string, array{porteurs: array{garcons: bool, filles: bool}, quantite: int}>
+     * @return array<string, array{porteurs: array{garcons: bool, filles: bool}, effectif: int, quantite: int}>
      */
-    private function consommation(Base $base, TenueFilles $tenue, int $garcons, int $filles, int $parEleve): array
+    private function consommation(Base $base, TenueFilles $tenue, int $garcons, int $filles, Coefficients $coefficients): array
     {
         $consommation = [];
 
         foreach ($this->planification->piecesDeLaTenue($base, $tenue) as $reference => $porteurs) {
-            $quantite = (($porteurs['garcons'] ? $garcons : 0) + ($porteurs['filles'] ? $filles : 0)) * $parEleve;
+            $effectif = ($porteurs['garcons'] ? $garcons : 0) + ($porteurs['filles'] ? $filles : 0);
 
-            if ($quantite > 0) {
+            if ($effectif > 0) {
                 $consommation[$reference] = [
                     // Qui la porte réellement : une école sans fille n'a pas de jupe, ni de filles qui portent la chemise.
                     'porteurs' => [
                         'garcons' => $porteurs['garcons'] && $garcons > 0,
                         'filles' => $porteurs['filles'] && $filles > 0,
                     ],
-                    'quantite' => $quantite,
+                    'effectif' => $effectif,
+                    'quantite' => $coefficients->quantite($effectif, TypePiece::deLaReference($reference)),
                 ];
             }
         }
@@ -469,15 +479,15 @@ class LectureService
             $stockes = max(0, $stockes);
         }
 
-        $rentree = $parametre->date_rentree ? CarbonImmutable::instance($parametre->date_rentree)->startOfDay() : null;
-        $joursRestants = $rentree ? JoursTravailles::restants($jour, $rentree) : null;
+        $limite = $parametre->date_limite_stock ? CarbonImmutable::instance($parametre->date_limite_stock)->startOfDay() : null;
+        $joursRestants = $limite ? JoursTravailles::restants($jour, $limite) : null;
 
         return new Cadences(
             stockage: $fenetre === [] ? 0.0 : (float) ($stockes / count($fenetre)),
             joursDeCadence: count($fenetre),
             requise: $joursRestants > 0 ? (float) (max(0, $total->chargeRestante()) / $joursRestants) : null,
             joursTravaillesRestants: $joursRestants,
-            dateRentree: $rentree,
+            dateLimiteStock: $limite,
             dateDemarrage: $demarrage,
         );
     }

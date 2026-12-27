@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Domain\Exceptions\ParametresInvalides;
 use App\Domain\ParametreService;
+use App\Enums\TypePiece;
 use App\Models\Parametre;
 use App\Models\Taille;
 use Carbon\CarbonImmutable;
@@ -13,11 +14,11 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 
 /**
- * La page Paramètres (administrateur) : date de démarrage, date de rentrée, pièces par élève, seuil de
- * couverture faible et répartition par taille. Composant mince : il valide la forme de la saisie et confie l'enregistrement,
+ * La page Paramètres (administrateur) : dates, coefficients de production, seuil de couverture faible et
+ * répartition par taille. Composant mince : il valide la forme de la saisie et confie l'enregistrement,
  * et ses règles, à ParametreService.
  *
- * Les propriétés ne sont pas typées : une saisie erronée (« 1.5 » pièce par élève) doit pouvoir y entrer
+ * Les propriétés ne sont pas typées : une saisie erronée (« abc » pour un coefficient) doit pouvoir y entrer
  * pour être refusée avec un message, au lieu de faire échouer Livewire avant la validation.
  */
 #[Layout('layouts.app')]
@@ -27,11 +28,14 @@ class Parametres extends Component
     /** @var string|null premier jour de production, au format AAAA-MM-JJ */
     public $dateDemarrage = null;
 
-    /** @var string|null date de rentrée au format AAAA-MM-JJ */
-    public $dateRentree = null;
+    /** @var string|null date limite de stock, au format AAAA-MM-JJ */
+    public $dateLimiteStock = null;
 
-    /** @var int|string */
-    public $piecesParEleve = Parametre::PIECES_PAR_ELEVE_PAR_DEFAUT;
+    /** @var string|null rentrée des classes, au format AAAA-MM-JJ */
+    public $dateRentreeClasses = null;
+
+    /** @var array<string, string> type de pièce (CHE, CUL, JUP, ROB) => coefficient de production */
+    public $coefficients = [];
 
     /** @var int|string en pourcents */
     public $seuilCouvertureFaible = Parametre::SEUIL_COUVERTURE_FAIBLE_PAR_DEFAUT;
@@ -54,8 +58,9 @@ class Parametres extends Component
 
         try {
             $parametres->enregistrer(
-                dateRentree: filled($this->dateRentree) ? CarbonImmutable::parse($this->dateRentree) : null,
-                piecesParEleve: (int) $this->piecesParEleve,
+                dateLimiteStock: filled($this->dateLimiteStock) ? CarbonImmutable::parse($this->dateLimiteStock) : null,
+                dateRentreeClasses: filled($this->dateRentreeClasses) ? CarbonImmutable::parse($this->dateRentreeClasses) : null,
+                coefficients: $this->coefficients,
                 seuilCouvertureFaible: (int) $this->seuilCouvertureFaible,
                 repartition: $this->repartition,
                 dateDemarrage: filled($this->dateDemarrage) ? CarbonImmutable::parse($this->dateDemarrage) : null,
@@ -81,6 +86,7 @@ class Parametres extends Component
     public function render(): View
     {
         return view('livewire.parametres', [
+            'types' => TypePiece::cases(),
             'tailles' => Taille::query()->orderBy('ordre')->get(),
         ]);
     }
@@ -89,8 +95,10 @@ class Parametres extends Component
     {
         return [
             'dateDemarrage' => ['nullable', 'date_format:Y-m-d'],
-            'dateRentree' => ['nullable', 'date_format:Y-m-d'],
-            'piecesParEleve' => ['required', 'integer', 'min:1'],
+            'dateLimiteStock' => ['nullable', 'date_format:Y-m-d'],
+            'dateRentreeClasses' => ['nullable', 'date_format:Y-m-d'],
+            'coefficients' => ['required', 'array'],
+            'coefficients.*' => ['required', 'numeric', 'decimal:0,2', 'min:1', 'max:'.ParametreService::COEFFICIENT_MAXIMUM],
             'seuilCouvertureFaible' => ['required', 'integer', 'min:0', 'max:100'],
             'repartition' => ['required', 'array'],
             'repartition.*' => ['required', 'numeric', 'min:0', 'max:100', 'decimal:0,2'],
@@ -101,10 +109,13 @@ class Parametres extends Component
     {
         return [
             'dateDemarrage.date_format' => 'La date de démarrage doit être une date valide.',
-            'dateRentree.date_format' => 'La date de rentrée doit être une date valide.',
-            'piecesParEleve.required' => 'Indiquez le nombre de pièces par élève.',
-            'piecesParEleve.integer' => 'Le nombre de pièces par élève est un nombre entier.',
-            'piecesParEleve.min' => 'Il faut au moins une pièce par élève.',
+            'dateLimiteStock.date_format' => 'La date limite de stock doit être une date valide.',
+            'dateRentreeClasses.date_format' => 'La rentrée des classes doit être une date valide.',
+            'coefficients.*.required' => 'Indiquez le coefficient.',
+            'coefficients.*.numeric' => 'Le coefficient est un nombre.',
+            'coefficients.*.decimal' => 'Deux décimales au plus.',
+            'coefficients.*.min' => 'Le coefficient est au moins 1.',
+            'coefficients.*.max' => 'Le coefficient ne dépasse pas 99,99.',
             'seuilCouvertureFaible.required' => 'Indiquez le seuil de couverture faible.',
             'seuilCouvertureFaible.integer' => 'Le seuil de couverture faible est un pourcentage entier.',
             'seuilCouvertureFaible.min' => 'Le seuil de couverture faible est un pourcentage entre 0 et 100.',
@@ -122,8 +133,12 @@ class Parametres extends Component
         $parametre = Parametre::courant();
 
         $this->dateDemarrage = $parametre->date_demarrage?->toDateString();
-        $this->dateRentree = $parametre->date_rentree?->toDateString();
-        $this->piecesParEleve = $parametre->pieces_par_eleve;
+        $this->dateLimiteStock = $parametre->date_limite_stock?->toDateString();
+        $this->dateRentreeClasses = $parametre->date_rentree_classes?->toDateString();
+        foreach (TypePiece::cases() as $type) {
+            // « 1.0 », « 1.5 », « 1.25 » : toujours au moins une décimale, pour montrer qu'on peut en saisir.
+            $this->coefficients[$type->value] = preg_replace('/0$/', '', $parametre->{Parametre::colonneDuCoefficient($type)});
+        }
         $this->seuilCouvertureFaible = $parametre->seuil_couverture_faible;
         $this->repartition = Taille::query()
             ->orderBy('ordre')

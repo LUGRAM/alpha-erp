@@ -30,7 +30,7 @@ Route::view('profile', 'profile')
     ->middleware(['auth'])
     ->name('profile');
 
-// Paramètres : dates de démarrage et de rentrée, pièces par élève, seuil de couverture faible, répartition par taille.
+// Paramètres : dates, coefficients de production, seuil de couverture faible, répartition par taille.
 Route::get('parametres', Parametres::class)
     ->middleware(['auth', 'admin'])
     ->name('parametres');

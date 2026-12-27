@@ -81,7 +81,7 @@ it('écrit à la création le planifié sur lequel l\'écart a été calculé', 
 });
 
 it('ne fait dépendre aucun calcul de planifie_avant', function () {
-    Parametre::enregistrer(['date_rentree' => '2027-01-04']);
+    Parametre::enregistrer(['date_limite_stock' => '2027-01-04']);
     jouerScenarioDeRecette();                        // ajustement CUL-MRO N3 +6, mouvements, stock
     stockerUnePartDe('JUP-MAR', 30);
     saisir('CUL-GRI', 'N3', TypeMouvement::EntreeFinitions, 200);   // un dépassement

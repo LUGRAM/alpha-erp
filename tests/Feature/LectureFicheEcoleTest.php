@@ -129,12 +129,12 @@ it('fait toujours égaler la somme des tailles au total de la pièce, quel que s
     expect($ecarts)->toBe([]);
 });
 
-it('multiplie la consommation par le nombre de pièces par élève', function () {
-    Parametre::enregistrer(['pieces_par_eleve' => 2]);
+it('applique les coefficients de production aux pièces de l\'école', function () {
+    Parametre::enregistrer(['coefficient_che' => 1.5, 'coefficient_jup' => 2]);
 
     $fiche = $this->lecture->ficheEcole(($this->ecole)('École D'));
 
-    expect($fiche->piecesAProduire)->toBe(2160)
+    expect($fiche->piecesAProduire)->toBe(1620)   // chemises 810, culottes 270, jupes 540
         ->and(resumeDesPieces($fiche)['JUP-MAR'][0])->toBe(540)
         ->and($fiche->effectif)->toBe(540);   // l'effectif, lui, ne change pas
 });

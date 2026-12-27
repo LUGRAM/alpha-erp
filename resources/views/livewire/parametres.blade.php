@@ -5,7 +5,7 @@
     />
 
     <form wire:submit="enregistrer" class="max-w-3xl space-y-4">
-        <x-panneau titre="Calendrier et besoin" class="space-y-4">
+        <x-panneau titre="Calendrier" class="space-y-4">
             <x-champ
                 pour="dateDemarrage"
                 libelle="Date de démarrage"
@@ -15,20 +15,45 @@
             </x-champ>
 
             <x-champ
-                pour="dateRentree"
-                libelle="Date de rentrée"
-                aide="La cadence requise compte les jours travaillés jusqu'à cette date. Sans date, elle n'est pas calculée."
+                pour="dateLimiteStock"
+                libelle="Date limite de stock"
+                aide="Rentrée administrative : tout doit être stocké avant ce jour. La cadence requise et les jours travaillés restants en dépendent. Sans date, ils ne sont pas calculés."
             >
-                <input id="dateRentree" type="date" class="champ sm:w-64" wire:model="dateRentree">
+                <input id="dateLimiteStock" type="date" class="champ sm:w-64" wire:model="dateLimiteStock">
             </x-champ>
 
             <x-champ
-                pour="piecesParEleve"
-                libelle="Pièces par élève"
-                aide="Nombre d'exemplaires de chaque pièce de sa tenue que reçoit un élève (2 pour deux chemises)."
+                pour="dateRentreeClasses"
+                libelle="Rentrée des classes"
+                aide="Affichée sur le tableau de bord, pour information. Aucun calcul n'en dépend."
             >
-                <input id="piecesParEleve" type="number" min="1" step="1" class="champ sm:w-32" wire:model="piecesParEleve">
+                <input id="dateRentreeClasses" type="date" class="champ sm:w-64" wire:model="dateRentreeClasses">
             </x-champ>
+        </x-panneau>
+
+        <x-panneau titre="Coefficient de production">
+            <p class="mb-4 text-xs text-encre-discrete">
+                Quantité à produire = effectif concerné × coefficient du type de pièce, arrondie à l'entier supérieur.
+                1 : autant de pièces que l'effectif ; 1,5 : moitié plus. Le modifier recalcule toute la planification.
+            </p>
+
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                @foreach ($types as $type)
+                    <x-champ
+                        pour="coefficient-{{ $type->value }}"
+                        libelle="{{ $type->libellePluriel() }}"
+                        erreur="coefficients.{{ $type->value }}"
+                        wire:key="coefficient-{{ $type->value }}"
+                    >
+                        <input
+                            id="coefficient-{{ $type->value }}"
+                            type="number" min="1" max="99.99" step="0.01"
+                            class="champ"
+                            wire:model="coefficients.{{ $type->value }}"
+                        >
+                    </x-champ>
+                @endforeach
+            </div>
         </x-panneau>
 
         <x-panneau titre="Tableau de bord" class="space-y-4">

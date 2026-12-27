@@ -8,7 +8,7 @@ use Database\Seeders\DatabaseSeeder;
 
 /*
  * Calendrier des tests : lundi 28 décembre 2026 (jour travaillé), dimanche 27 (non travaillé),
- * rentrée fixée au lundi 4 janvier 2027. Les cinq derniers jours travaillés jusqu'au lundi 28 sont
+ * date limite de stock fixée au lundi 4 janvier 2027. Les cinq derniers jours travaillés jusqu'au lundi 28 sont
  * le 22, 23, 24, 26 et 28 ; jusqu'au dimanche 27, le 21, 22, 23, 24 et 26.
  */
 
@@ -162,18 +162,18 @@ it('a une cadence de stockage nulle sans stockage', function () {
 });
 
 it('calcule la cadence requise : charge restante ÷ jours travaillés restants, vendredis et dimanches ignorés', function () {
-    Parametre::enregistrer(['date_rentree' => '2027-01-04']);
+    Parametre::enregistrer(['date_limite_stock' => '2027-01-04']);
 
-    // Lundi 21 → rentrée du 4 janvier exclue : 10 jours travaillés (et non 14 jours calendaires).
+    // Lundi 21 → date limite du 4 janvier exclue : 10 jours travaillés (et non 14 jours calendaires).
     $cadences = $this->lecture->tableauDeBord(CarbonImmutable::parse('2026-12-21'))->cadences;
 
     expect($cadences->joursTravaillesRestants)->toBe(10)
         ->and($cadences->requise)->toBe(453.5)   // 4 535 ÷ 10
-        ->and($cadences->dateRentree->toDateString())->toBe('2027-01-04');
+        ->and($cadences->dateLimiteStock->toDateString())->toBe('2027-01-04');
 });
 
 it('déduit le stocké de la charge restante pour la cadence requise', function () {
-    Parametre::enregistrer(['date_rentree' => '2027-01-04']);
+    Parametre::enregistrer(['date_limite_stock' => '2027-01-04']);
     preparerStockagesDeLaSemaine();   // 130 stockées
 
     // Lundi 28 : 4 535 − 130 = 4 405 à stocker en 5 jours travaillés (28, 29, 30, 31 et le samedi 2).
@@ -184,21 +184,22 @@ it('déduit le stocké de la charge restante pour la cadence requise', function 
 });
 
 it('ne compte pas le dimanche parmi les jours restants', function () {
-    Parametre::enregistrer(['date_rentree' => '2027-01-04']);
+    Parametre::enregistrer(['date_limite_stock' => '2027-01-04']);
 
     expect($this->lecture->tableauDeBord($this->dimanche)->cadences->joursTravaillesRestants)->toBe(5);
 });
 
-it('n\'a pas de cadence requise sans date de rentrée', function () {
+it('n\'a pas de cadence requise sans date limite de stock', function () {
+    Parametre::enregistrer(['date_limite_stock' => null]);
     $cadences = $this->lecture->tableauDeBord($this->lundi)->cadences;
 
     expect($cadences->requise)->toBeNull()
         ->and($cadences->joursTravaillesRestants)->toBeNull()
-        ->and($cadences->dateRentree)->toBeNull();
+        ->and($cadences->dateLimiteStock)->toBeNull();
 });
 
-it('n\'a pas de cadence requise quand la rentrée est atteinte ou dépassée', function (string $dateDeRentree) {
-    Parametre::enregistrer(['date_rentree' => $dateDeRentree]);
+it('n\'a pas de cadence requise quand la date limite de stock est atteinte ou dépassée', function (string $dateLimite) {
+    Parametre::enregistrer(['date_limite_stock' => $dateLimite]);
 
     $cadences = $this->lecture->tableauDeBord($this->lundi)->cadences;
 
@@ -209,8 +210,22 @@ it('n\'a pas de cadence requise quand la rentrée est atteinte ou dépassée', f
     'une semaine avant' => '2026-12-21',
 ]);
 
+it('recalcule la cadence requise dès que la date limite change, et ignore la rentrée des classes', function () {
+    $jour = CarbonImmutable::parse('2026-12-21');
+    Parametre::enregistrer(['date_limite_stock' => '2027-01-04']);
+    $avant = $this->lecture->tableauDeBord($jour)->cadences;
+
+    Parametre::enregistrer(['date_rentree_classes' => '2027-01-02']);
+    expect($this->lecture->tableauDeBord($jour)->cadences)->toEqual($avant);
+
+    Parametre::enregistrer(['date_limite_stock' => '2026-12-28']);   // 21, 22, 23, 24 et le samedi 26
+    $apres = $this->lecture->tableauDeBord($jour)->cadences;
+    expect([$avant->joursTravaillesRestants, $avant->requise])->toBe([10, 453.5])
+        ->and([$apres->joursTravaillesRestants, $apres->requise])->toBe([5, 907.0]);
+});
+
 it('ne demande rien quand tout est déjà stocké', function () {
-    Parametre::enregistrer(['date_rentree' => '2027-01-04']);
+    Parametre::enregistrer(['date_limite_stock' => '2027-01-04']);
     foreach (['CHE-AZU-COL-GRI', 'CHE-AZU-COL-MAR', 'CHE-BEI-CRA-MRO', 'CHE-MAY-COL-MAR', 'CUL-GRI', 'CUL-MAR', 'CUL-MAR-BAN-AZU', 'CUL-MRO', 'JUP-MAR', 'ROB-GRI-DET-AZU-DEV', 'ROB-MRO-DET-BEI-DER'] as $reference) {
         stockerUnePartDe($reference, 100);
     }
@@ -220,7 +235,7 @@ it('ne demande rien quand tout est déjà stocké', function () {
 
 it('donne les mêmes cadences au tableau de bord et à la page Finitions', function () {
     preparerStockagesDeLaSemaine();
-    Parametre::enregistrer(['date_rentree' => '2027-01-04']);
+    Parametre::enregistrer(['date_limite_stock' => '2027-01-04']);
 
     expect($this->lecture->finitions($this->lundi)->cadences)
         ->toEqual($this->lecture->tableauDeBord($this->lundi)->cadences);

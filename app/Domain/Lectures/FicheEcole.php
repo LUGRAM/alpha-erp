@@ -33,7 +33,7 @@ final readonly class FicheEcole
         ];
     }
 
-    /** @return array<string, int> la consommation de l'école pour chaque taille, toutes pièces confondues */
+    /** @return array<string, int> ce qu'il faut produire pour l'école dans chaque taille, toutes pièces confondues */
     public function totalParTaille(): array
     {
         $totaux = [];

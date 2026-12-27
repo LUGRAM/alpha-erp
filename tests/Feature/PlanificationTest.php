@@ -235,14 +235,27 @@ it('fait toujours égaler la somme des tailles au total de la pièce, quels que 
     expect($echecs)->toBe([]);
 });
 
-it('multiplie le besoin par le nombre de pièces par élève', function () {
-    Parametre::enregistrer(['pieces_par_eleve' => 2]);
+it('applique à chaque type son coefficient de production, arrondi au-dessus', function () {
+    Parametre::enregistrer(['coefficient_che' => 1.5, 'coefficient_rob' => 2]);
 
     $grille = $this->service->grille();
 
-    expect($grille->totalGeneral())->toBe(9070)
-        ->and($grille->ligne('CHE-AZU-COL-GRI')->total())->toBe(1040)
-        ->and($grille->ligne('JUP-MAR')->total())->toBe(1160);
+    expect($grille->ligne('CHE-AZU-COL-GRI')->total())->toBe(780)
+        ->and($grille->ligne('CHE-BEI-CRA-MRO')->total())->toBe(323)   // 215 × 1,5 = 322,5
+        ->and($grille->ligne('ROB-GRI-DET-AZU-DEV')->total())->toBe(1060)
+        ->and($grille->ligne('CUL-GRI')->total())->toBe(520)
+        ->and($grille->ligne('JUP-MAR')->total())->toBe(580)
+        // Puis réparti par taille au plus fort reste : 32,3 ; 48,45 ; 64,6 ; 80,75 ; 58,14 ; 38,76.
+        ->and(array_values(calculeParTaille($grille->ligne('CHE-BEI-CRA-MRO'))))->toBe([32, 48, 65, 81, 58, 39]);
+});
+
+it('arrondit le total des écoles, pas chaque école', function () {
+    Parametre::enregistrer(['coefficient_jup' => 1.01]);
+
+    // (310 + 270) × 1,01 = 585,8 → 586, et non 314 + 273 = 587.
+    expect($this->service->grille()->ligne('JUP-MAR')->total())->toBe(586)
+        ->and($this->service->planifie(pieceParReference('JUP-MAR'), tailleParCode('N3')))
+        ->toBe($this->service->grille()->ligne('JUP-MAR')->cellules['N3']->planifie());
 });
 
 it('calcule la grille avec un nombre de requêtes qui ne dépend pas du nombre d\'écoles', function () {

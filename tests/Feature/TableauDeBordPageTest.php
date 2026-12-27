@@ -41,7 +41,7 @@ describe('avec les données de démonstration', function () {
     });
 
     it('montre la cadence requise arrondie au-dessus', function () {
-        Parametre::enregistrer(['date_rentree' => '2027-01-04']);
+        Parametre::enregistrer(['date_limite_stock' => '2027-01-04']);
         $this->travelTo(CarbonImmutable::parse('2026-12-21 09:00'));
 
         // 4 535 pièces sur 10 jours travaillés : 453,5 par jour, donc 454 à tenir.
@@ -49,9 +49,22 @@ describe('avec les données de démonstration', function () {
             ->assertSee('pièces par jour, cadence requise 454');
     });
 
-    it('demande la date de rentrée quand elle manque', function () {
+    it('demande la date limite de stock quand elle manque', function () {
+        Parametre::enregistrer(['date_limite_stock' => null]);
+
         Livewire::actingAs($this->atelier)->test(TableauDeBord::class)
-            ->assertSee('cadence requise : date de rentrée à renseigner');
+            ->assertSee('cadence requise : date limite de stock à renseigner');
+    });
+
+    it('affiche les jours travaillés restants et les deux dates', function () {
+        // Du samedi 14 au lundi 23 août 2027 exclu : 14, 16, 17, 18, 19 et 21.
+        $this->travelTo(CarbonImmutable::parse('2027-08-14 09:00'));
+
+        Livewire::actingAs($this->atelier)->test(TableauDeBord::class)
+            ->assertSeeInOrder([
+                'Jours travaillés restants', '6',
+                'avant la date limite de stock, 23 août 2027', 'rentrée des classes : 1 sept. 2027',
+            ]);
     });
 
     it('donne l\'avancement par type de pièce, stocké sur planifié', function () {

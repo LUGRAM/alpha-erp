@@ -3,6 +3,7 @@
 namespace App\Domain;
 
 use App\Domain\Exceptions\ParametresInvalides;
+use App\Enums\TypePiece;
 use App\Models\Parametre;
 use App\Models\Taille;
 use Carbon\CarbonInterface;
@@ -10,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Les paramètres de l'application (domain.md section 2) et la répartition par taille, modifiable dans les
- * paramètres (point ouvert 1). Toute modification passe par ici : l'écran ne fait que valider la forme
+ * paramètres. Toute modification passe par ici : l'écran ne fait que valider la forme
  * de la saisie.
  */
 class ParametreService
@@ -18,27 +19,32 @@ class ParametreService
     /** La répartition par taille doit totaliser exactement 100 %, comptés en centièmes de pourcent. */
     private const CENT_POUR_CENT = 10_000;
 
+    /** Le plus grand coefficient que la base peut enregistrer (deux chiffres, deux décimales). */
+    public const COEFFICIENT_MAXIMUM = 99.99;
+
     /**
      * Enregistre tout d'un coup : si un paramètre est refusé, rien n'est enregistré.
      *
+     * @param  CarbonInterface|null  $dateLimiteStock  sert à la cadence requise ; null : pas de cadence requise
+     * @param  CarbonInterface|null  $dateRentreeClasses  affichée seulement
+     * @param  array<string, int|float|string>  $coefficients  type de pièce (CHE, CUL, JUP, ROB) => coefficient de production, deux décimales au plus
      * @param  array<string, int|float|string>  $repartition  code de taille (N0 à N5) => pourcentage, deux décimales au plus
      * @param  CarbonInterface|null  $dateDemarrage  premier jour de production ; null : pas de date, tout compte dans la cadence
      *
      * @throws ParametresInvalides
      */
     public function enregistrer(
-        ?CarbonInterface $dateRentree,
-        int $piecesParEleve,
+        ?CarbonInterface $dateLimiteStock,
+        ?CarbonInterface $dateRentreeClasses,
+        array $coefficients,
         int $seuilCouvertureFaible,
         array $repartition,
         ?CarbonInterface $dateDemarrage = null,
     ): Parametre {
-        if ($dateDemarrage && $dateRentree && $dateDemarrage->copy()->startOfDay() >= $dateRentree->copy()->startOfDay()) {
-            throw new ParametresInvalides('dateDemarrage', 'La date de démarrage doit précéder la date de rentrée.');
+        if ($dateDemarrage && $dateLimiteStock && $dateDemarrage->copy()->startOfDay() >= $dateLimiteStock->copy()->startOfDay()) {
+            throw new ParametresInvalides('dateDemarrage', 'La date de démarrage doit précéder la date limite de stock.');
         }
-        if ($piecesParEleve < 1) {
-            throw new ParametresInvalides('piecesParEleve', 'Il faut au moins une pièce par élève.');
-        }
+        $colonnes = $this->colonnesDesCoefficients($coefficients);
         if ($seuilCouvertureFaible < 0 || $seuilCouvertureFaible > 100) {
             throw new ParametresInvalides('seuilCouvertureFaible', 'Le seuil de couverture faible est un pourcentage entre 0 et 100.');
         }
@@ -46,19 +52,46 @@ class ParametreService
         $tailles = Taille::query()->orderBy('ordre')->get();
         $centiemes = $this->repartitionEnCentiemes($tailles->pluck('code')->all(), $repartition);
 
-        return DB::transaction(function () use ($tailles, $centiemes, $dateRentree, $piecesParEleve, $seuilCouvertureFaible, $dateDemarrage) {
+        return DB::transaction(function () use ($tailles, $centiemes, $dateLimiteStock, $dateRentreeClasses, $colonnes, $seuilCouvertureFaible, $dateDemarrage) {
             foreach ($tailles as $taille) {
                 $valeur = $centiemes[$taille->code];
                 $taille->update(['repartition_defaut' => sprintf('%d.%02d', intdiv($valeur, 100), $valeur % 100)]);
             }
 
             return Parametre::enregistrer([
-                'date_rentree' => $dateRentree?->toDateString(),
+                ...$colonnes,
+                'date_limite_stock' => $dateLimiteStock?->toDateString(),
+                'date_rentree_classes' => $dateRentreeClasses?->toDateString(),
                 'date_demarrage' => $dateDemarrage?->toDateString(),
-                'pieces_par_eleve' => $piecesParEleve,
                 'seuil_couverture_faible' => $seuilCouvertureFaible,
             ]);
         });
+    }
+
+    /**
+     * Vérifie les coefficients de production (un par type de pièce, au moins 1, deux décimales au plus) et
+     * les range par colonne.
+     *
+     * @param  array<string, int|float|string>  $coefficients
+     * @return array<string, string>
+     */
+    private function colonnesDesCoefficients(array $coefficients): array
+    {
+        $colonnes = [];
+        foreach (TypePiece::cases() as $type) {
+            $valeur = $coefficients[$type->value] ?? null;
+
+            if (! is_numeric($valeur) || $valeur < 1 || $valeur > self::COEFFICIENT_MAXIMUM || round((float) $valeur, 2) !== (float) $valeur) {
+                throw new ParametresInvalides(
+                    "coefficients.{$type->value}",
+                    'Le coefficient de production est un nombre de 1 à 99,99, avec deux décimales au plus.',
+                );
+            }
+
+            $colonnes[Parametre::colonneDuCoefficient($type)] = number_format((float) $valeur, 2, '.', '');
+        }
+
+        return $colonnes;
     }
 
     /**

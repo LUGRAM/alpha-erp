@@ -27,7 +27,8 @@ it('s\'ouvre pour l\'administrateur avec les valeurs actuelles', function () {
         ->assertOk()
         ->assertSeeLivewire(Parametres::class)
         ->assertSee('Paramètres')
-        ->assertSee('Date de rentrée')
+        ->assertSeeInOrder(['Date limite de stock', 'Rentrée des classes', 'Coefficient de production', 'Chemises', 'Culottes', 'Jupes', 'Robes'])
+        ->assertDontSee('par élève')
         ->assertSee('Seuil de couverture faible')
         ->assertSee('N°0');
 });
@@ -50,21 +51,23 @@ it('montre le lien Paramètres à l\'administrateur seulement', function () {
 // --- Chargement ----------------------------------------------------------------------------------
 
 it('charge les paramètres et la répartition enregistrés', function () {
-    Parametre::enregistrer(['date_rentree' => '2027-09-06', 'pieces_par_eleve' => 2, 'seuil_couverture_faible' => 30]);
+    Parametre::enregistrer(['date_limite_stock' => '2027-08-16', 'date_rentree_classes' => '2027-09-06', 'coefficient_che' => 1.25, 'seuil_couverture_faible' => 30]);
 
     Livewire::actingAs($this->admin)->test(Parametres::class)
-        ->assertSet('dateRentree', '2027-09-06')
-        ->assertSet('piecesParEleve', 2)
+        ->assertSet('dateLimiteStock', '2027-08-16')
+        ->assertSet('dateRentreeClasses', '2027-09-06')
+        ->assertSet('coefficients', ['CHE' => '1.25', 'CUL' => '1.0', 'JUP' => '1.0', 'ROB' => '1.0'])
         ->assertSet('seuilCouvertureFaible', 30)
         ->assertSet('repartition', ['N0' => '10', 'N1' => '15', 'N2' => '20', 'N3' => '25', 'N4' => '18', 'N5' => '12']);
 });
 
 // --- Enregistrement ------------------------------------------------------------------------------
 
-it('enregistre la date de rentrée, les pièces par élève, le seuil et la répartition', function () {
+it('enregistre les dates, les coefficients de production, le seuil et la répartition', function () {
     Livewire::actingAs($this->admin)->test(Parametres::class)
-        ->set('dateRentree', '2027-09-06')
-        ->set('piecesParEleve', 2)
+        ->set('dateLimiteStock', '2027-08-16')
+        ->set('dateRentreeClasses', '2027-09-06')
+        ->set('coefficients.CHE', '1.5')
         ->set('seuilCouvertureFaible', 30)
         ->set('repartition', ['N0' => '8', 'N1' => '14', 'N2' => '22', 'N3' => '26', 'N4' => '18', 'N5' => '12'])
         ->call('enregistrer')
@@ -73,8 +76,10 @@ it('enregistre la date de rentrée, les pièces par élève, le seuil et la rép
 
     $parametre = Parametre::courant();
 
-    expect($parametre->date_rentree->toDateString())->toBe('2027-09-06')
-        ->and($parametre->pieces_par_eleve)->toBe(2)
+    expect($parametre->date_limite_stock->toDateString())->toBe('2027-08-16')
+        ->and($parametre->date_rentree_classes->toDateString())->toBe('2027-09-06')
+        ->and([$parametre->coefficient_che, $parametre->coefficient_cul])->toBe(['1.50', '1.00'])
+        ->and(app(PlanificationService::class)->grille()->ligne('CHE-BEI-CRA-MRO')->total())->toBe(323)
         ->and($parametre->seuil_couverture_faible)->toBe(30)
         ->and(repartitionEnBase())->toBe(['N0' => 8.0, 'N1' => 14.0, 'N2' => 22.0, 'N3' => 26.0, 'N4' => 18.0, 'N5' => 12.0]);
 });
@@ -84,20 +89,20 @@ it('enregistre la date de démarrage, qui écarte l\'inventaire de la cadence', 
 
     Livewire::actingAs($this->admin)->test(Parametres::class)
         ->set('dateDemarrage', '2027-01-11')
-        ->set('dateRentree', '2027-09-06')
+        ->set('dateLimiteStock', '2027-09-06')
         ->call('enregistrer')
         ->assertHasNoErrors();
 
     expect(Parametre::courant()->date_demarrage->toDateString())->toBe('2027-01-11');
 });
 
-it('refuse une date de démarrage postérieure à la rentrée', function () {
+it('refuse une date de démarrage postérieure à la date limite de stock', function () {
     Livewire::actingAs($this->admin)->test(Parametres::class)
         ->set('dateDemarrage', '2027-10-01')
-        ->set('dateRentree', '2027-09-06')
+        ->set('dateLimiteStock', '2027-09-06')
         ->call('enregistrer')
         ->assertHasErrors('dateDemarrage')
-        ->assertSee('La date de démarrage doit précéder la date de rentrée.');
+        ->assertSee('La date de démarrage doit précéder la date limite de stock.');
 
     expect(Parametre::courant()->date_demarrage)->toBeNull();
 });
@@ -111,15 +116,15 @@ it('accepte des pourcentages à deux décimales qui totalisent 100', function ()
     expect(repartitionEnBase()['N0'])->toBe(16.67);
 });
 
-it('efface la date de rentrée quand le champ est vidé', function () {
-    Parametre::enregistrer(['date_rentree' => '2027-09-06']);
+it('efface la date limite de stock quand le champ est vidé', function () {
+    Parametre::enregistrer(['date_limite_stock' => '2027-09-06']);
 
     Livewire::actingAs($this->admin)->test(Parametres::class)
-        ->set('dateRentree', '')
+        ->set('dateLimiteStock', '')
         ->call('enregistrer')
         ->assertHasNoErrors();
 
-    expect(Parametre::courant()->date_rentree)->toBeNull();
+    expect(Parametre::courant()->date_limite_stock)->toBeNull();
 });
 
 it('recalcule la planification avec la nouvelle répartition', function () {
@@ -164,14 +169,16 @@ it('refuse une saisie mal formée, champ par champ', function (string $champ, mi
         ->assertHasErrors($champ)
         ->assertNotDispatched('parametres-enregistres');
 
-    expect(Parametre::courant()->pieces_par_eleve)->toBe(1)
+    expect(Parametre::courant()->coefficient_che)->toBe('1.00')
         ->and(Parametre::courant()->seuil_couverture_faible)->toBe(25);
 })->with([
-    'aucune pièce par élève' => ['piecesParEleve', 0],
-    'pièces par élève non entier' => ['piecesParEleve', '1.5'],
+    'coefficient sous 1' => ['coefficients.CHE', '0.9'],
+    'coefficient à trois décimales' => ['coefficients.CHE', '1.125'],
+    'coefficient vide' => ['coefficients.CHE', ''],
+    'rentrée des classes invalide' => ['dateRentreeClasses', '2027-02-30'],
     'seuil au-dessus de 100' => ['seuilCouvertureFaible', 101],
     'seuil négatif' => ['seuilCouvertureFaible', -1],
-    'date invalide' => ['dateRentree', '2027-13-45'],
+    'date invalide' => ['dateLimiteStock', '2027-13-45'],
     'date de démarrage invalide' => ['dateDemarrage', 'demain'],
     'pourcentage négatif' => ['repartition.N0', '-5'],
     'pourcentage à trois décimales' => ['repartition.N0', '10.125'],
@@ -180,7 +187,7 @@ it('refuse une saisie mal formée, champ par champ', function (string $champ, mi
 
 it('donne ses messages d\'erreur en français', function () {
     Livewire::actingAs($this->admin)->test(Parametres::class)
-        ->set('piecesParEleve', 0)
+        ->set('coefficients.ROB', '0.5')
         ->call('enregistrer')
-        ->assertSee('Il faut au moins une pièce par élève.');
+        ->assertSee('Le coefficient est au moins 1.');
 });

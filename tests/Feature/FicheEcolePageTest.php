@@ -13,6 +13,7 @@ use App\Enums\TypeMouvement;
 use App\Livewire\FicheEcole;
 use App\Models\Ajustement;
 use App\Models\Mouvement;
+use App\Models\Parametre;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Number;
@@ -165,6 +166,18 @@ it('change la base : le planifié suit l\'aperçu, les journaux ne bougent pas',
     expect($this->lecture->bilan()->ligne('CUL-MAR-BAN-AZU')->total()->recu)->toBe(30);
 });
 
+it('annonce le bon planifié avec un coefficient décimal, arrondi sur le total des écoles', function () {
+    Parametre::enregistrer(['coefficient_jup' => 1.01, 'coefficient_che' => 1.37]);
+    $apercu = $this->lecture->apercuModification($this->d, 271, 283, $this->b4, TenueFilles::Jupe);
+
+    $this->service->modifier($this->d, 'École D', 271, 283, $this->b4, TenueFilles::Jupe);
+
+    expect($apercu->pieces)->toHaveCount(3);
+    foreach ($apercu->pieces as $piece) {
+        expect($piece->planifieApres)->toBe(planifieDe($piece->piece->reference), $piece->piece->reference);
+    }
+});
+
 it('refuse une modification qui ne change rien', function () {
     expect(fn () => $this->service->modifier($this->d, 'École D', 270, 270, $this->b4, TenueFilles::Jupe))
         ->toThrow(EcoleRefusee::class, 'Rien à modifier : École D a déjà ces informations.');
@@ -188,7 +201,7 @@ it('affiche la fiche de l\'école D comme sur la maquette', function () {
             'Jupe bleu marine', 'École B',
             'Chemise bleu azur, col bleu marine', 'Aucune autre école',
             "Modifier l'école",
-            'Pièces consommées par taille',
+            'Pièces à produire par taille',
             'Référence', 'N°0', 'N°5', 'Total',
             'CHE-AZU-COL-MAR', '54', '81', '108', '135', '97', '65', '540',
             'CUL-MAR-BAN-AZU', 'JUP-MAR',

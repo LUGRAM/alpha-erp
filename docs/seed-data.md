@@ -11,7 +11,7 @@ Ces données servent aux seeders et aux tests. Les chiffres sont des exemples, p
 | École C | 215 | 215 | B3 (BEI/MRO, cravate) | ROBE_DER |
 | École D | 270 | 270 | B4 (AZU/MAR, col, bandes) | JUPE |
 
-`pieces_par_eleve` = 1. Répartition par défaut : N0 10 %, N1 15 %, N2 20 %, N3 25 %, N4 18 %, N5 12 %.
+Coefficients de production = 1. Date limite de stock : 23 août 2027. Rentrée des classes : 1er septembre 2027. Répartition par défaut : N0 10 %, N1 15 %, N2 20 %, N3 25 %, N4 18 %, N5 12 %.
 
 La répartition s'applique au total agrégé de la pièce (toutes écoles), pas école par école. Arrondi au plus fort reste ; à reste égal, la plus petite taille d'abord.
 

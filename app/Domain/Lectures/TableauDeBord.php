@@ -2,6 +2,8 @@
 
 namespace App\Domain\Lectures;
 
+use Carbon\CarbonImmutable;
+
 /** Ce que montre le tableau de bord : les cartes, l'avancement par type de pièce et les alertes. */
 final readonly class TableauDeBord
 {
@@ -10,6 +12,7 @@ final readonly class TableauDeBord
      * @param  list<AlerteCouverture>  $alertesCouverture  de la couverture la plus faible à la moins faible
      * @param  list<DepassementDePlanifie>  $depassements  du plus gros excédent au plus petit
      * @param  int  $seuilCouvertureFaible  en pourcents, le seuil des paramètres sous lequel une pièce est en alerte
+     * @param  CarbonImmutable|null  $rentreeDesClasses  affichée seulement : aucun calcul n'en dépend
      */
     public function __construct(
         public BilanDeCase $total,
@@ -20,5 +23,6 @@ final readonly class TableauDeBord
         public array $alertesCouverture,
         public array $depassements,
         public int $seuilCouvertureFaible,
+        public ?CarbonImmutable $rentreeDesClasses = null,
     ) {}
 }

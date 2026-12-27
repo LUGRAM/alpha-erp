@@ -156,8 +156,8 @@
         </x-panneau>
     @endif
 
-    <x-panneau titre="Pièces consommées par taille">
-        <x-tableau legende="Pièces consommées par l'école, par taille">
+    <x-panneau titre="Pièces à produire par taille">
+        <x-tableau legende="Pièces à produire pour l'école, par taille">
             <x-slot:entete>
                 <th scope="col">Référence</th>
                 @foreach ($fiche->tailles as $taille)

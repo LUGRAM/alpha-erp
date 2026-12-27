@@ -11,8 +11,8 @@ use Carbon\CarbonImmutable;
  * d'avant la date de démarrage ne comptent pas (l'inventaire de départ n'est pas une cadence) : les
  * premiers jours, la moyenne porte donc sur moins de cinq jours (`joursDeCadence`), et vaut 0 tant que
  * le démarrage n'est pas arrivé.
- * `requise` : la charge restante ÷ les jours travaillés restants jusqu'à la rentrée. Elle est nulle
- * (inconnue) sans date de rentrée, ou quand la rentrée est atteinte ou dépassée (aucun jour restant).
+ * `requise` : la charge restante ÷ les jours travaillés restants avant la date limite de stock. Elle
+ * est nulle (inconnue) sans cette date, ou quand elle est atteinte ou dépassée (aucun jour restant).
  */
 final readonly class Cadences
 {
@@ -21,7 +21,7 @@ final readonly class Cadences
         public int $joursDeCadence,
         public ?float $requise,
         public ?int $joursTravaillesRestants,
-        public ?CarbonImmutable $dateRentree,
+        public ?CarbonImmutable $dateLimiteStock,
         public ?CarbonImmutable $dateDemarrage,
     ) {}
 }
