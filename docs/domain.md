@@ -35,7 +35,7 @@ Initiales : B1 AZU/GRI COL sans bandes ; B2 MAY/MAR COL sans bandes ; B3 BEI/MRO
 
 **Pièce** : `reference` (unique), `type` (CHE, CUL, JUP, ROB), couleurs et détails. Créée par le service de génération, jamais à la main.
 
-**École** : `nom`, `effectif_garcons`, `effectif_filles`, `base_id`, `tenue_filles` (JUPE, ROBE_DEV, ROBE_DER).
+**École** : `nom` (unique, à la casse près), `effectif_garcons`, `effectif_filles`, `base_id`, `tenue_filles` (JUPE, ROBE_DEV, ROBE_DER). Ajoutée par l'administrateur (point ouvert 2). Choix d'implémentation, à confirmer : une école compte au moins un élève.
 
 **Ajustement** (journal en ajout seul) : `piece_id`, `taille_id`, `delta` (entier signé), `planifie_avant` (planifié de la case au moment de l'écriture, trace historique ; décision du propriétaire du 25 décembre 2026), `motif` (MESURES_REELLES, EFFECTIF_MODIFIE, MARGE_SECURITE, AUTRE), `commentaire`, `auteur_id`, `created_at`.
 
@@ -102,7 +102,8 @@ Menu : Tableau de bord, Combinaisons, Planification, Finitions, Stock, Écoles e
 - **Planification** : grille pièce × taille avec totaux, cellules ajustées surlignées, répartition par taille, formulaire et historique des ajustements (« avant → après », écart, motif, date : « 54 → 60 · +6 · Mesures réelles · 28 nov. »).
 - **Finitions** : tableau par pièce (planifié, reçu, en finitions, stocké), formulaire (mouvement, pièce, taille, quantité), derniers mouvements. Les deux mouvements seulement.
 - **Stock** : par pièce (planifié, stocké, reste, couverture), couvertures les plus faibles, dernière entrée.
-- **Écoles et effectifs** / **Fiche école** : effectifs, base, tenue des filles, pièces partagées avec d'autres écoles, consommation par taille.
+- **Écoles et effectifs** : chaque école (effectif, garçons, base, filles, tenue des filles) avec les totaux, ajout d'une école, bases de couleurs avec leurs écoles, pièces portées par au moins deux écoles.
+- **Fiche école** : effectifs, base, tenue des filles, pièces partagées avec d'autres écoles, consommation par taille ; c'est là qu'une école se modifie.
 
 Les maquettes validées sont conservées par le propriétaire, qui peut en fournir des captures.
 

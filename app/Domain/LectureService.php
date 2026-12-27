@@ -3,18 +3,22 @@
 namespace App\Domain;
 
 use App\Domain\Lectures\AlerteCouverture;
+use App\Domain\Lectures\BaseEtSesEcoles;
 use App\Domain\Lectures\Bilan;
 use App\Domain\Lectures\BilanDeCase;
 use App\Domain\Lectures\Cadences;
 use App\Domain\Lectures\FicheEcole;
 use App\Domain\Lectures\JoursTravailles;
+use App\Domain\Lectures\LectureEcoles;
 use App\Domain\Lectures\LectureFinitions;
 use App\Domain\Lectures\LectureStock;
 use App\Domain\Lectures\LigneBilan;
 use App\Domain\Lectures\MouvementRecent;
 use App\Domain\Lectures\PieceDeLEcole;
+use App\Domain\Lectures\PiecePartagee;
 use App\Domain\Lectures\TableauDeBord;
 use App\Enums\TypeMouvement;
+use App\Models\Base;
 use App\Models\Ecole;
 use App\Models\Mouvement;
 use App\Models\Parametre;
@@ -22,11 +26,12 @@ use App\Models\Piece;
 use App\Models\Taille;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /**
- * Les lectures des écrans Stock, Finitions, Tableau de bord et Fiche école (domain.md sections 5 et 8).
+ * Les lectures des écrans Stock, Finitions, Tableau de bord, Écoles et Fiche école (domain.md sections 5 et 8).
  *
  * Tout est calculé à la lecture depuis les journaux (`mouvements`, `ajustements`) et les écoles : rien
  * n'est stocké. Chaque lecture s'appuie sur des requêtes agrégées, en nombre fixe quel que soit le
@@ -177,10 +182,7 @@ class LectureService
         $cible = $ecoles->firstWhere('id', $ecole->id)
             ?? throw new LogicException("L'école {$ecole->nom} n'est pas enregistrée.");
 
-        $consommations = [];
-        foreach ($ecoles as $uneEcole) {
-            $consommations[$uneEcole->id] = $this->consommationDeLEcole($uneEcole, $parEleve);
-        }
+        $consommations = $this->consommations($ecoles, $parEleve);
 
         /** @var array<string, list<Ecole>> $partageurs référence => les autres écoles qui la consomment */
         $partageurs = [];
@@ -223,6 +225,67 @@ class LectureService
             piecesAProduire: array_sum(array_column($mesPieces, 'quantite')),
             pieces: $pieces,
         );
+    }
+
+    /**
+     * L'écran Écoles et effectifs : chaque école avec sa base et sa tenue, les totaux des effectifs, les
+     * bases avec les écoles qui les ont reçues, et les pièces que portent au moins deux écoles (une pièce
+     * est portée par une école quand elle en consomme au moins une, domain.md section 4).
+     */
+    public function ecoles(): LectureEcoles
+    {
+        $ecoles = Ecole::query()->with(['base.couleurChemise', 'base.couleurSecondaire'])->orderBy('nom')->get();
+        $consommations = $this->consommations($ecoles, Parametre::courant()->pieces_par_eleve);
+
+        /** @var array<string, list<Ecole>> $porteuses référence => les écoles qui la portent, par nom */
+        $porteuses = [];
+        foreach ($ecoles as $ecole) {
+            foreach (array_keys($consommations[$ecole->id]) as $reference) {
+                $porteuses[$reference][] = $ecole;
+            }
+        }
+
+        $partagees = array_filter($porteuses, fn (array $parEcole) => count($parEcole) > 1);
+        ksort($partagees, SORT_STRING);   // le type d'abord (CHE, CUL, JUP, ROB), puis la référence
+        $modeles = Piece::query()->whereIn('reference', array_keys($partagees))->get()->keyBy('reference');
+
+        $piecesPartagees = [];
+        foreach ($partagees as $reference => $parEcole) {
+            $piecesPartagees[] = new PiecePartagee(
+                piece: $modeles[$reference] ?? throw new LogicException(
+                    "La pièce {$reference} n'existe pas : une base doit être créée par BaseService, qui génère ses pièces."
+                ),
+                ecoles: $parEcole,
+            );
+        }
+
+        $ecolesParBase = $ecoles->groupBy('base_id');
+
+        return new LectureEcoles(
+            ecoles: $ecoles->all(),
+            garcons: (int) $ecoles->sum('effectif_garcons'),
+            filles: (int) $ecoles->sum('effectif_filles'),
+            bases: Base::query()->with(['couleurChemise', 'couleurSecondaire'])->orderBy('id')->get()
+                ->map(fn (Base $base) => new BaseEtSesEcoles($base, $ecolesParBase->get($base->id, collect())->values()->all()))
+                ->all(),
+            piecesPartagees: $piecesPartagees,
+        );
+    }
+
+    /**
+     * Ce que consomme chaque école, indexé par l'identifiant de l'école.
+     *
+     * @param  Collection<int, Ecole>  $ecoles
+     * @return array<int, array<string, array{porteurs: array{garcons: bool, filles: bool}, quantite: int}>>
+     */
+    private function consommations(Collection $ecoles, int $parEleve): array
+    {
+        $consommations = [];
+        foreach ($ecoles as $ecole) {
+            $consommations[$ecole->id] = $this->consommationDeLEcole($ecole, $parEleve);
+        }
+
+        return $consommations;
     }
 
     /**

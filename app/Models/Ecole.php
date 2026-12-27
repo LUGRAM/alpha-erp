@@ -23,4 +23,10 @@ class Ecole extends Model
     {
         return $this->belongsTo(Base::class);
     }
+
+    /** Garçons et filles. */
+    public function effectif(): int
+    {
+        return $this->effectif_garcons + $this->effectif_filles;
+    }
 }
